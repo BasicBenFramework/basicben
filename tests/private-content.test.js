@@ -420,7 +420,7 @@ describe('nothing else names a private item', () => {
   let redirects
 
   before(async () => {
-    redirects = await load('src/helpers/redirects.ts')
+    redirects = await load('src/services/redirects.ts')
   })
 
   const rows = async () => (await db.all('SELECT from_path, to_path FROM redirects')).map((r) => `${r.from_path} -> ${r.to_path}`)
@@ -450,7 +450,7 @@ describe('nothing else names a private item', () => {
   })
 
   test('a reply on a post made private sends no mail, and is not marked sent', async () => {
-    const { notifyParentOfReply } = await load('src/helpers/comment-mail.ts')
+    const { notifyParentOfReply } = await load('src/services/comment-mail.ts')
     const parent = await db.run(
       "INSERT INTO comments (post_id, content, author_name, author_email, status, notify_replies) VALUES (?, 'First!', 'Reader', 'reader@example.test', 'approved', 1)",
       [ids.private]

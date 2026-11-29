@@ -4,8 +4,8 @@
  */
 
 import { rateLimit } from '@basicbenframework/core/rate-limit'
-import { store, addressIn } from '../../middleware/rate-limits.ts'
-import type { Request } from '../../types/index.ts'
+import { store, addressIn } from '../../host/sdk.ts'
+import type { Request } from '../../host/sdk.ts'
 
 /**
  * Asking for a member magic link, from one address.

@@ -8,12 +8,9 @@ import { requireScope } from '../../middleware/api-auth.ts'
 import { SCOPES } from '@basicbenframework/core/auth/api-tokens'
 import { cacheable } from '../../middleware/cache.ts'
 import { publicApiLimit } from '../../middleware/rate-limits.ts'
-import { publishDueOpportunistically } from '../../helpers/publish-due.ts'
+import { publishDueOpportunistically } from '../../services/publish-due.ts'
 import { identifyViewer } from '../../middleware/viewer.ts'
-
-interface Router {
-  get: (path: string, ...handlers: Function[]) => void
-}
+import type { Router } from '../../host/index.ts'
 
 /**
  * The public content API.
@@ -27,7 +24,7 @@ export default (router: Router) => {
   const media = requireScope(SCOPES.MEDIA_READ)
 
   // Post reads also announce any scheduled post whose time has come, at most
-  // once a minute — see helpers/publish-due.ts.
+  // once a minute — see services/publish-due.ts.
   //
   // `identifyViewer` asks the access policy who is reading (with the members
   // feature, a member session in `X-Member-Token`), which may unlock a

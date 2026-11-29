@@ -1,6 +1,5 @@
-import { verifyPassword } from '@basicbenframework/core/auth'
-import { sessionFor } from '../helpers/session.ts'
-import { issueToken, redeemToken, TOKEN_KINDS } from '@basicbenframework/core/auth/tokens'
+import { sessionFor } from '../auth/session.ts'
+import { redeemToken, TOKEN_KINDS } from '@basicbenframework/core/auth/tokens'
 import {
   generateSecret,
   verifyTotp,
@@ -16,54 +15,14 @@ import {
   registerFailure
 } from '@basicbenframework/core/auth/two-factor'
 import { User } from '../models/User.ts'
-import { verifyPasskeyAssertion } from './PasskeyController.ts'
+import { verifyPasskeyAssertion } from '../auth/passkeys.ts'
+import { issueChallenge } from '../auth/two-factor.ts'
+import { confirmPassword } from '../auth/confirm-password.ts'
 import { TwoFactor } from '../models/TwoFactor.ts'
 import type { Request, Response } from '../types/index.ts'
-import { siteName } from '../helpers/config.ts'
-
-// A challenge is the only thing standing between a correct password and a
-// session, so it is short-lived and single use.
-const CHALLENGE_TTL = 5 * 60 * 1000
+import { siteName } from '../site/config.ts'
 
 const issuer = () => siteName()
-
-/**
- * Start the second step of a login.
- *
- * Returns an opaque challenge rather than a session token. It lives in
- * auth_tokens, never as a JWT, so verifyJwt cannot return one and it can never
- * be mistaken for a session — which would bypass the second factor entirely.
- */
-export async function issueChallenge(userId: number) {
-  const { token, expiresAt } = await issueToken(userId, TOKEN_KINDS.TWO_FACTOR_CHALLENGE, {
-    ttl: CHALLENGE_TTL
-  })
-
-  return { challenge: token, expiresAt }
-}
-
-/**
- * Enrolling or removing a factor is a credential change, so it needs the
- * password even though the caller is already signed in. Without this a stolen
- * session becomes permanent account takeover: the attacker enrols their own
- * factor and locks the owner out.
- */
-async function confirmPassword(req: Request, res: Response) {
-  const { password } = req.body as { password?: string }
-  const user = await User.find(req.userId as number)
-
-  if (!user) {
-    res.json({ error: 'User not found' }, 404)
-    return null
-  }
-
-  if (!password || !(await verifyPassword(password, user.password))) {
-    res.json({ error: 'Your current password is required.' }, 403)
-    return null
-  }
-
-  return user
-}
 
 export const TwoFactorController = {
   /** What is enrolled, for the account settings screen. */

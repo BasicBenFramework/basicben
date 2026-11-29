@@ -13,12 +13,9 @@
  */
 
 import { sendMail } from '@basicbenframework/core/mail'
-// The site's mail/ first, then the CMS's.
-import { renderMail } from '../../helpers/mail-templates.ts'
+import { escapeHtml } from '@basicbenframework/core/content'
 import { Member, memberProfile, looksLikeEmail } from './Member.ts'
-import { Settings } from '../../models/Settings.ts'
 import { MEMBER_SIGNUP_MODES } from './settings.ts'
-import { siteUrl } from '../../helpers/site.ts'
 import {
   issueMagicLink,
   redeemMagicLink,
@@ -27,8 +24,8 @@ import {
   normalizeEmail,
   MAGIC_LINK_TTL_MS
 } from './session.ts'
-import { emailSendLimiter } from '../../middleware/rate-limits.ts'
-import type { Request, Response } from '../../types/index.ts'
+import { renderMail, Settings, siteUrl, emailSendLimiter } from '../../host/sdk.ts'
+import type { Request, Response } from '../../host/sdk.ts'
 
 /** The one answer the magic-link endpoint gives, whoever asks. */
 export const MAGIC_LINK_SENT = 'If that address can sign in, a link is on its way. It works once, for an hour.'
@@ -67,16 +64,15 @@ function cleanName(value: unknown): string | null {
 
 /** A bare page for the unsubscribe link, which is opened from a mail client. */
 function page(res: Response, status: number, title: string, body: string) {
-  const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   res.setHeader('Content-Type', 'text/html; charset=utf-8')
   // Never cached, never indexed, never leaked by referrer: the URL is a credential.
   res.setHeader('Cache-Control', 'no-store')
   res.setHeader('X-Robots-Tag', 'noindex')
   res.status(status).send(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer"><title>${escape(title)}</title></head>
+<meta name="referrer" content="no-referrer"><title>${escapeHtml(title)}</title></head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 480px; margin: 48px auto; padding: 0 16px; color: #111; line-height: 1.5;">
-<h1 style="font-size: 20px;">${escape(title)}</h1>
+<h1 style="font-size: 20px;">${escapeHtml(title)}</h1>
 ${body}
 </body></html>`)
 }

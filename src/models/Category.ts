@@ -1,5 +1,6 @@
 import { getDb } from '@basicbenframework/core/db'
-import { insertRow } from '../helpers/insert-row.ts'
+import { slugify } from '@basicbenframework/core/content'
+import { insertRow } from './insert-row.ts'
 import type { Category as CategoryType } from '../types/index.ts'
 import { livePost } from './visibility.ts'
 
@@ -15,13 +16,6 @@ interface UpdateCategoryData {
   slug?: string
   description?: string
   parent_id?: number
-}
-
-function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)/g, '')
 }
 
 export const Category = {

@@ -11,9 +11,9 @@ import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { livePost, toStoredTimestamp, parseStoredTimestamp } from '../src/models/visibility.ts'
-import { imageSize } from '../src/helpers/image-size.ts'
-import { seoFields } from '../src/helpers/seo-fields.ts'
-import { responsiveImage } from '../src/helpers/images.ts'
+import { imageSize } from '../src/models/image-size.ts'
+import { seoFields } from '../src/services/seo-fields.ts'
+import { responsiveImage } from '../src/models/images.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (path) => readFileSync(join(ROOT, path), 'utf-8')
@@ -97,7 +97,8 @@ describe('responsive images', () => {
 })
 
 describe('the trash and revisions', () => {
-  const controller = read('src/controllers/PostController.ts')
+  // The controller and the write rules it calls (services/posts.ts).
+  const controller = read('src/controllers/PostController.ts') + read('src/services/posts.ts')
 
   test('deleting trashes first, and only a trashed post is deleted for good', () => {
     assert.match(controller, /const permanent = Boolean\(post\.deleted_at\)/)

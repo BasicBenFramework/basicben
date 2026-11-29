@@ -10,11 +10,11 @@
   },
   "rewrites": [
     {
-      "source": "/:segment(admin|login|register|logout|forgot-password|reset-password|invite|profile|posts|docs|feed)",
+      "source": "/:segment(admin|login|register|logout|forgot-password|reset-password|invite|profile|posts|docs)",
       "destination": "/app.html"
     },
     {
-      "source": "/:segment(admin|login|register|logout|forgot-password|reset-password|invite|profile|posts|docs|feed)/(.*)",
+      "source": "/:segment(admin|login|register|logout|forgot-password|reset-password|invite|profile|posts|docs)/(.*)",
       "destination": "/app.html"
     },
     {

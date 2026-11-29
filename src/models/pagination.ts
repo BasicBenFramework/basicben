@@ -8,7 +8,10 @@
  * whole table.
  */
 export const MAX_PER_PAGE = 100
+/** The admin listings' page size. */
 export const DEFAULT_PER_PAGE = 20
+/** The public content API's page size, as its reference documents. */
+export const PUBLIC_PER_PAGE = 10
 
 /**
  * Turn `page` and `per_page` query values into a safe window.
@@ -16,10 +19,13 @@ export const DEFAULT_PER_PAGE = 20
  * Anything unparseable, negative or absurd collapses to the default rather
  * than erroring: a listing is not the place to argue about input, and a
  * malformed page number should show page one, not a 422.
+ *
+ * `defaultPerPage` is the listing's own page size when none is asked for: 20
+ * in the admin, 10 on /api/v1.
  */
-export function paginationFrom(query: Record<string, string> = {}) {
+export function paginationFrom(query: Record<string, string> = {}, defaultPerPage = DEFAULT_PER_PAGE) {
   const page = Math.max(1, Number.parseInt(query.page ?? '', 10) || 1)
-  const requested = Number.parseInt(query.per_page ?? '', 10) || DEFAULT_PER_PAGE
+  const requested = Number.parseInt(query.per_page ?? '', 10) || defaultPerPage
   const perPage = Math.min(MAX_PER_PAGE, Math.max(1, requested))
 
   return { page, perPage, offset: (page - 1) * perPage }

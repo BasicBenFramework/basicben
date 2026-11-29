@@ -1,43 +1,11 @@
-import { sendMail } from '@basicbenframework/core/mail'
-// The site's mail/ first, then the CMS's.
-import { renderMail } from '../helpers/mail-templates.ts'
-import { issueToken, redeemToken, revokeTokens, TOKEN_KINDS } from '@basicbenframework/core/auth/tokens'
+import { redeemToken, TOKEN_KINDS } from '@basicbenframework/core/auth/tokens'
 import { emailSendLimiter } from '../middleware/rate-limits.ts'
-import { hooks, HOOKS } from '@basicbenframework/core/hooks'
+import { hooks } from '@basicbenframework/core/hooks'
+import { CMS_HOOKS } from '../host/hooks.ts'
 import { User } from '../models/User.ts'
 import type { Request, Response } from '../types/index.ts'
-import { siteName } from '../helpers/config.ts'
-
-const appUrl = () => process.env.APP_URL || 'http://localhost:3000'
-
-/**
- * Issue a token and email the link.
- *
- * Exported because registration sends the first one.
- */
-export async function sendVerificationEmail(user: { id: number; name: string; email: string }) {
-  const { token } = await issueToken(user.id, TOKEN_KINDS.EMAIL_VERIFICATION, {
-    metadata: { email: user.email }
-  })
-
-  const verifyUrl = `${appUrl()}/verify/${token}`
-
-  const body = renderMail('verify-email', {
-    name: user.name,
-    siteName: siteName(),
-    verifyUrl
-  })
-
-  await sendMail({
-    to: user.email,
-    subject: 'Confirm your email address',
-    ...body
-  })
-
-  await hooks.fire(HOOKS.EMAIL_VERIFICATION_SENT, { user, verifyUrl })
-
-  return verifyUrl
-}
+import { sendVerificationEmail } from '../auth/email-verification.ts'
+import { appUrl } from '../site/site.ts'
 
 export const EmailVerificationController = {
   /**
@@ -71,7 +39,7 @@ export const EmailVerificationController = {
       email_verified_at: new Date().toISOString()
     })
 
-    await hooks.fire(HOOKS.EMAIL_VERIFIED, { user })
+    await hooks.fire(CMS_HOOKS.EMAIL_VERIFIED, { user })
 
     // The token in the caller's JWT still says unverified, so the app has to
     // fetch a fresh one — that is what ?verified=1 signals.
@@ -132,13 +100,4 @@ export const EmailVerificationController = {
       verifiedAt: user.email_verified_at ?? null
     })
   }
-}
-
-/**
- * Invalidate outstanding links when the address changes, so a link sent to the
- * old address cannot verify the new one.
- */
-export async function resetVerification(userId: number) {
-  await revokeTokens(userId, TOKEN_KINDS.EMAIL_VERIFICATION)
-  await User.update(userId, { email_verified: 0, email_verified_at: null })
 }

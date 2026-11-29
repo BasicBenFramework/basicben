@@ -1,4 +1,5 @@
 import { validate, rules } from '@basicbenframework/core/validation'
+import { slugify } from '@basicbenframework/core/content'
 import { Category } from '../models/Category.ts'
 import type { Request, Response } from '../types/index.ts'
 
@@ -55,7 +56,7 @@ export const CategoryController = {
 
     const category = await Category.create({
       name,
-      slug: slug || name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''),
+      slug: slug || slugify(name),
       description,
       parent_id
     })

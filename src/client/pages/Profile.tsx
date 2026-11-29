@@ -1,15 +1,9 @@
 import { useState, useEffect, FormEvent, ChangeEvent, useRef } from 'react'
 import { useAuth } from '@basicbenframework/core/client'
-import { PageHeader } from '../components/PageHeader.tsx'
-import { Card } from '../components/Card.tsx'
-import { Input } from '../components/Input.tsx'
-import { Textarea } from '../components/Textarea.tsx'
-import { Button } from '../components/Button.tsx'
-import { Avatar } from '../components/Avatar.tsx'
-import { api } from '../../helpers/api.ts'
+import AdminLayout from '../layouts/AdminLayout.tsx'
+import { api } from '../lib/api.ts'
 import { useMediaLibrary } from '../hooks/useMediaLibrary.ts'
 import { useToast } from '../contexts/ToastContext.tsx'
-import { useTheme } from '../components/ThemeContext.tsx'
 import { SecurityCard } from '../components/admin/SecurityCard.tsx'
 import { useT, ADMIN_LOCALES, localeOverride, chooseLocale, applySiteLocale } from '../i18n/index.ts'
 
@@ -38,7 +32,6 @@ interface ProfileResponse {
 export function Profile() {
   const { user, setUser } = useAuth()
   const toast = useToast()
-  const { t: theme } = useTheme()
   const { t } = useT()
   const library = useMediaLibrary()
   const fileInput = useRef<HTMLInputElement>(null)
@@ -92,8 +85,8 @@ export function Profile() {
     api<{ locale?: string | null }>('/api/admin/menu')
       .then(data => {
         setSiteLocale(data?.locale ?? null)
-        // This page may render outside the admin layout, which is what
-        // otherwise applies the site's language.
+        // The layout applies it too; applying it here as well costs nothing
+        // and does not depend on which answer arrives first.
         void applySiteLocale(data?.locale)
       })
       .catch(() => {})
@@ -175,102 +168,116 @@ export function Profile() {
     }
   }
 
+  const initial = (form.name?.[0] || '?').toUpperCase()
+
   return (
-    <div className="max-w-md mx-auto space-y-6">
-      <PageHeader title={t('Profile')} />
+    <AdminLayout title={t('Profile')}>
+      <div className="admin-narrow">
+        <div className="admin-card">
+          <form onSubmit={updateProfile} className="admin-form-stack">
+            <h2 className="admin-card-title">{t('Author profile')}</h2>
 
-      <Card>
-        <form onSubmit={updateProfile} className="space-y-3">
-          <h2 className="font-medium mb-2">{t('Author profile')}</h2>
-
-          <div className="flex items-center gap-3">
-            <Avatar name={form.name} src={avatar.url} size="lg" />
-            <div className="space-y-1">
-              <input
-                ref={fileInput}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={chooseAvatar}
-              />
-              <div className="flex gap-2">
-                <Button type="button" onClick={() => fileInput.current?.click()} disabled={uploading}>
-                  {uploading ? t('Uploading...') : avatar.url ? t('Change picture') : t('Add picture')}
-                </Button>
-                {avatar.url && (
-                  <Button type="button" onClick={() => setAvatar({ id: null, url: null })}>
-                    {t('Remove')}
-                  </Button>
-                )}
+            <div className="admin-avatar-row">
+              {avatar.url
+                ? <img src={avatar.url} alt="" className="admin-avatar" />
+                : <div className="admin-avatar admin-avatar-initial" aria-hidden="true">{initial}</div>}
+              <div>
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept="image/*"
+                  hidden
+                  onChange={chooseAvatar}
+                />
+                <div className="admin-actions">
+                  <button type="button" className="admin-btn" onClick={() => fileInput.current?.click()} disabled={uploading}>
+                    {uploading ? t('Uploading...') : avatar.url ? t('Change picture') : t('Add picture')}
+                  </button>
+                  {avatar.url && (
+                    <button type="button" className="admin-btn admin-btn-ghost" onClick={() => setAvatar({ id: null, url: null })}>
+                      {t('Remove')}
+                    </button>
+                  )}
+                </div>
+                <p className="admin-hint">{t('Shown on every post you write.')}</p>
               </div>
-              <p className={`text-xs ${theme.muted}`}>{t('Shown on every post you write.')}</p>
             </div>
-          </div>
 
-          <Input placeholder={t('Name')} required value={form.name} onChange={(e: ChangeEvent<HTMLInputElement>) => setForm({ ...form, name: e.target.value })} />
-          <Input type="email" placeholder={t('Email')} required value={form.email} onChange={(e: ChangeEvent<HTMLInputElement>) => setForm({ ...form, email: e.target.value })} />
-          {form.email !== savedEmail && (
-            <Input
-              type="password"
-              placeholder={t('Current password, to change your email')}
-              required
-              value={emailPassword}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => setEmailPassword(e.target.value)}
+            <input className="admin-input" placeholder={t('Name')} aria-label={t('Name')} required value={form.name} onChange={(e: ChangeEvent<HTMLInputElement>) => setForm({ ...form, name: e.target.value })} />
+            <input className="admin-input" type="email" placeholder={t('Email')} aria-label={t('Email')} required value={form.email} onChange={(e: ChangeEvent<HTMLInputElement>) => setForm({ ...form, email: e.target.value })} />
+            {form.email !== savedEmail && (
+              <input
+                className="admin-input"
+                type="password"
+                placeholder={t('Current password, to change your email')}
+                aria-label={t('Current password, to change your email')}
+                required
+                value={emailPassword}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => setEmailPassword(e.target.value)}
+              />
+            )}
+
+            {/* The author archive segment. Blank asks for one derived from the
+                name, which is how it was set at registration. */}
+            <input
+              className="admin-input"
+              placeholder={t('Profile URL — leave blank to use your name')}
+              aria-label={t('Profile URL — leave blank to use your name')}
+              value={form.slug}
+              onChange={(e: ChangeEvent<HTMLInputElement>) => setForm({ ...form, slug: e.target.value })}
             />
-          )}
+            <input
+              className="admin-input"
+              type="url"
+              placeholder={t('Website')}
+              aria-label={t('Website')}
+              value={form.website}
+              onChange={(e: ChangeEvent<HTMLInputElement>) => setForm({ ...form, website: e.target.value })}
+            />
+            <textarea
+              className="admin-textarea"
+              rows={4}
+              placeholder={t('A short biography, shown under your byline')}
+              aria-label={t('A short biography, shown under your byline')}
+              value={form.bio}
+              onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setForm({ ...form, bio: e.target.value })}
+            />
 
-          {/* The author archive segment. Blank asks for one derived from the
-              name, which is how it was set at registration. */}
-          <Input
-            placeholder={t('Profile URL — leave blank to use your name')}
-            value={form.slug}
-            onChange={(e: ChangeEvent<HTMLInputElement>) => setForm({ ...form, slug: e.target.value })}
-          />
-          <Input
-            type="url"
-            placeholder={t('Website')}
-            value={form.website}
-            onChange={(e: ChangeEvent<HTMLInputElement>) => setForm({ ...form, website: e.target.value })}
-          />
-          <Textarea
-            rows={4}
-            placeholder={t('A short biography, shown under your byline')}
-            value={form.bio}
-            onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setForm({ ...form, bio: e.target.value })}
-          />
+            <div>
+              <button type="submit" className="admin-btn admin-btn-primary" disabled={loading}>{loading ? '...' : t('Save')}</button>
+            </div>
+          </form>
+        </div>
 
-          <Button type="submit" disabled={loading} className="w-full">{loading ? '...' : t('Save')}</Button>
-        </form>
-      </Card>
+        <div className="admin-card">
+          <form onSubmit={changePassword} className="admin-form-stack">
+            <h2 className="admin-card-title">{t('Change Password')}</h2>
+            <input className="admin-input" type="password" placeholder={t('Current password')} aria-label={t('Current password')} required value={pwForm.currentPassword} onChange={(e: ChangeEvent<HTMLInputElement>) => setPwForm({ ...pwForm, currentPassword: e.target.value })} />
+            <input className="admin-input" type="password" placeholder={t('New password')} aria-label={t('New password')} required minLength={8} value={pwForm.newPassword} onChange={(e: ChangeEvent<HTMLInputElement>) => setPwForm({ ...pwForm, newPassword: e.target.value })} />
+            <div>
+              <button type="submit" className="admin-btn admin-btn-primary" disabled={loading}>{loading ? '...' : t('Change Password')}</button>
+            </div>
+          </form>
+        </div>
 
-      <Card>
-        <form onSubmit={changePassword} className="space-y-3">
-          <h2 className="font-medium mb-2">{t('Change Password')}</h2>
-          <Input type="password" placeholder={t('Current password')} required value={pwForm.currentPassword} onChange={(e: ChangeEvent<HTMLInputElement>) => setPwForm({ ...pwForm, currentPassword: e.target.value })} />
-          <Input type="password" placeholder={t('New password')} required minLength={8} value={pwForm.newPassword} onChange={(e: ChangeEvent<HTMLInputElement>) => setPwForm({ ...pwForm, newPassword: e.target.value })} />
-          <Button type="submit" disabled={loading} className="w-full">{loading ? '...' : t('Change Password')}</Button>
-        </form>
-      </Card>
+        <SecurityCard />
 
-      <SecurityCard />
-
-      {/* Applies at once and is kept in this browser, so it is not part of
-          either form above. */}
-      <Card>
-        <div className="space-y-2">
-          <label htmlFor="admin-locale" className="font-medium block">{t('Admin language')}</label>
+        {/* Applies at once and is kept in this browser, so it is not part of
+            either form above. */}
+        <div className="admin-card">
+          <label htmlFor="admin-locale" className="admin-card-title" style={{ display: 'block', marginBottom: 12 }}>{t('Admin language')}</label>
           <select
             id="admin-locale"
-            className={`w-full px-3 py-2 text-sm rounded-lg ${theme.card} border ${theme.border} focus:outline-none`}
+            className="admin-select"
             value={adminLocale}
             onChange={changeAdminLocale}
           >
             <option value="">{t('Site default')}</option>
             {ADMIN_LOCALES.map(entry => <option key={entry.code} value={entry.code}>{entry.name}</option>)}
           </select>
-          <p className={`text-xs ${theme.muted}`}>{t('Only on this browser. Leave on the site default to follow the site\'s setting.')}</p>
+          <p className="admin-hint">{t('Only on this browser. Leave on the site default to follow the site\'s setting.')}</p>
         </div>
-      </Card>
-    </div>
+      </div>
+    </AdminLayout>
   )
 }

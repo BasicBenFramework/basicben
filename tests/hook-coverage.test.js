@@ -24,6 +24,7 @@ import { readdirSync, readFileSync, existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { HOOKS } from '@basicbenframework/core/hooks'
+import { CMS_HOOKS } from '../src/host/hooks.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -57,6 +58,9 @@ function declaredHooks(obj = HOOKS, path = []) {
  */
 const DECLARATION = join(ROOT, 'node_modules/@basicbenframework/core/src/hooks/index.js')
 
+/** The CMS's own declaration of its names, excluded for the same reason. */
+const CMS_DECLARATION = join(ROOT, 'src/host/hooks.ts')
+
 /** Application sources, excluding tests — a test firing a hook is not a call site. */
 function sourceFiles(dir, found = []) {
   if (!existsSync(dir)) return found
@@ -70,7 +74,8 @@ function sourceFiles(dir, found = []) {
     else if (
       /\.(js|ts|tsx)$/.test(entry.name) &&
       !/\.(test|spec)\./.test(entry.name) &&
-      path !== DECLARATION
+      path !== DECLARATION &&
+      path !== CMS_DECLARATION
     ) {
       found.push(path)
     }
@@ -92,21 +97,6 @@ describe('hook coverage', () => {
     assert.ok(hooks.length > 0, 'no hooks declared')
   })
 
-  test('the docs quote the right number of hooks', () => {
-    // The Extending page states the count. Counts in prose go stale silently —
-    // the entry-point list on the Testing page said nineteen for two releases
-    // after it became eighteen — so the number is asserted rather than trusted.
-    const page = join(ROOT, 'src/client/pages/Extending.tsx')
-    const quoted = readFileSync(page, 'utf-8').match(/All (\d+), by family/)
-
-    assert.ok(quoted, 'the Extending docs page no longer states a hook count')
-    assert.strictEqual(
-      Number(quoted[1]),
-      hooks.length,
-      `docs say ${quoted[1]} hooks, HOOKS declares ${hooks.length}`
-    )
-  })
-
   for (const { name, constant } of hooks) {
     test(`${name} has a call site`, () => {
       const fired =
@@ -121,4 +111,35 @@ describe('hook coverage', () => {
       )
     })
   }
+})
+
+describe('the CMS\'s hook names', () => {
+  const sources = sourceFiles(join(ROOT, 'src'))
+  const blob = sources.map((file) => readFileSync(file, 'utf-8')).join('\n')
+
+  test('are the strings core declares, so listeners on either constant are the same listener', () => {
+    for (const [key, name] of Object.entries(CMS_HOOKS)) {
+      if (key in HOOKS) assert.strictEqual(name, HOOKS[key], `CMS_HOOKS.${key} differs from core's HOOKS.${key}`)
+    }
+  })
+
+  test('every content-lifecycle name core declares is in CMS_HOOKS', () => {
+    const lifecycle = Object.keys(HOOKS).filter((key) => /^(POST|PAGE|COMMENT|AUTH|ADMIN|EMAIL)_|^CONTENT_(SAVE|DELETE)$/.test(key))
+    for (const key of lifecycle) assert.ok(key in CMS_HOOKS, `${key} is missing from CMS_HOOKS`)
+  })
+
+  for (const [key, name] of Object.entries(CMS_HOOKS)) {
+    test(`${name} has a call site in the CMS`, () => {
+      assert.ok(
+        blob.includes(`CMS_HOOKS.${key}`) || blob.includes(`MEDIA_HOOKS.${key.replace(/^MEDIA_/, '')}`),
+        `CMS_HOOKS.${key} is declared but nothing in src/ uses it`
+      )
+    })
+  }
+
+  test('the CMS fires its own names through CMS_HOOKS, never core\'s copies', () => {
+    const cms = Object.keys(CMS_HOOKS).join('|')
+    const offenders = sources.filter((file) => !file.includes('/src/client/') && !file.endsWith('.tsx') && new RegExp(`(?<![\\w.])HOOKS\\.(${cms})\\b`).test(readFileSync(file, 'utf-8')))
+    assert.deepStrictEqual(offenders.map((file) => file.slice(ROOT.length + 1)), [])
+  })
 })

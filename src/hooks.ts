@@ -5,6 +5,9 @@
  * `src/server/index.ts`, so every listener below is registered before the
  * server starts handling requests.
  *
+ * Hook names: the content lifecycle is the CMS's (`CMS_HOOKS`, src/host/hooks.ts);
+ * the server and request lifecycle is the framework's (`HOOKS`).
+ *
  * ## Two kinds of hook
  *
  * A **filter** transforms a value and must return it. Returning nothing
@@ -16,94 +19,27 @@
  */
 
 import { hooks, HOOKS } from '@basicbenframework/core/hooks'
-import { deliver } from '@basicbenframework/core/webhooks'
-import { Settings } from './models/Settings.ts'
+import { CMS_HOOKS } from './host/hooks.ts'
+import { registerContentWebhooks } from './services/webhooks.ts'
 import { startCronInterval } from './host/cron.ts'
-import { refreshConfig } from './helpers/config.ts'
+import { refreshConfig } from './site/config.ts'
 
 /**
- * Trim titles before a post is written.
+ * SAMPLE: a filter, kept as the worked example of one. Trims titles before a
+ * post is created.
  *
  * `post.creating` runs before the insert, so what it returns is what gets
- * stored. Return `{ cancel: true, reason }` instead to refuse the write.
+ * stored. Return `{ cancel: true, reason }` instead to refuse the write. It
+ * does real work — a new post's title is stored trimmed — so removing it
+ * changes what the admin API stores.
  */
-hooks.on(HOOKS.POST_CREATING, async (data: { title?: string }) => ({
+hooks.on(CMS_HOOKS.POST_CREATING, async (data: { title?: string }) => ({
   ...data,
   title: data.title?.trim()
 }))
 
-/**
- * Content changes, delivered to whatever is configured at /admin/webhooks.
- *
- * This is what stops a headless consumer polling. Delivery is at-most-once —
- * see `@basicbenframework/core/webhooks` for why there is no retry queue — so a
- * consumer that cannot miss an event should poll as a backstop.
- *
- * Every one of these is a *notification*: it is told what happened after the
- * fact, and a failure here cannot fail the write that triggered it.
- */
-const CONTENT_EVENTS = [
-  [HOOKS.POST_CREATED, 'post'],
-  [HOOKS.POST_UPDATED, 'post'],
-  [HOOKS.POST_DELETED, 'post'],
-  [HOOKS.PAGE_CREATED, 'page'],
-  [HOOKS.PAGE_UPDATED, 'page'],
-  [HOOKS.PAGE_DELETED, 'page'],
-  [HOOKS.MEDIA_UPLOADED, 'media'],
-  [HOOKS.MEDIA_DELETED, 'media']
-] as const
-
-/**
- * The key webhook signatures are made with.
- *
- * Its own secret, never APP_KEY. Every receiver has to hold the signing key to
- * verify a delivery, and APP_KEY also signs sessions — handing it to a build
- * server or a third-party integration handed them the means to mint an admin
- * login. With no WEBHOOK_SECRET set, deliveries are skipped rather than sent
- * unsigned or signed with something the receiver cannot know.
- */
-let warnedNoSecret = false
-function webhookSecret(): string | null {
-  const secret = process.env.WEBHOOK_SECRET
-  if (secret) return secret
-  if (!warnedNoSecret) {
-    warnedNoSecret = true
-    console.warn('[webhooks] WEBHOOK_SECRET is not set; webhook deliveries are skipped.')
-  }
-  return null
-}
-
-for (const [event, kind] of CONTENT_EVENTS) {
-  hooks.on(
-    event,
-    async (payload: Record<string, any>) => {
-      const urls = await Settings.getWebhookUrls()
-
-      if (urls.length === 0) return
-
-      const secret = webhookSecret()
-      if (!secret) return
-
-      // The record is under its own key — `{ post }`, `{ page }` — except for
-      // media, which reports the row directly.
-      const record = payload?.[kind] ?? payload
-
-      await deliver({
-        urls,
-        event,
-        data: { id: record?.id ?? null, slug: record?.slug ?? null },
-        secret,
-        // Production refuses loopback and private addresses, so a webhook
-        // URL cannot be pointed at the metadata service or an internal host.
-        // A local receiver during development is the normal case, and
-        // WEBHOOK_ALLOW_PRIVATE opts a production install in when its receiver
-        // really is on the private network (a build service beside it).
-        allowPrivate: process.env.NODE_ENV !== 'production' || process.env.WEBHOOK_ALLOW_PRIVATE === 'true'
-      })
-    },
-    { name: `webhook:${event}` }
-  )
-}
+// Content changes, delivered to the webhook URLs configured in settings.
+registerContentWebhooks()
 
 /**
  * The scheduler, on a long-running server: every minute, run whatever core or
@@ -139,7 +75,7 @@ hooks.on(
 
 /**
  * Configuration from settings (storage, site URL, mail keys: see
- * helpers/config.ts), reloaded at most every 30 seconds, before any handler
+ * site/config.ts), reloaded at most every 30 seconds, before any handler
  * reads it. A failed read keeps the previous values rather than failing the
  * request.
  */

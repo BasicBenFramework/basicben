@@ -1,12 +1,7 @@
 import { TwoFactorController } from '../../controllers/TwoFactorController.ts'
 import { auth } from '../../middleware/auth.ts'
 import { twoFactorLimit } from '../../middleware/rate-limits.ts'
-
-interface Router {
-  get: (path: string, ...handlers: Function[]) => void
-  post: (path: string, ...handlers: Function[]) => void
-  delete: (path: string, ...handlers: Function[]) => void
-}
+import type { Router } from '../../host/index.ts'
 
 export default (router: Router) => {
   // Public: this is the second step of a login, so the caller has no session

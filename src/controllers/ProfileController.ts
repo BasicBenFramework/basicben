@@ -1,8 +1,8 @@
 import { validate, rules } from '@basicbenframework/core/validation'
 import { User } from '../models/User.ts'
 import { hashPassword, verifyPassword } from '@basicbenframework/core/auth'
-import { resetVerification, sendVerificationEmail } from './EmailVerificationController.ts'
-import { issueSessionToken, revokeSessions } from '../helpers/session.ts'
+import { resetVerification, sendVerificationEmail } from '../auth/email-verification.ts'
+import { issueSessionToken, revokeSessions } from '../auth/session.ts'
 import type { Request, Response } from '../types/index.ts'
 
 /**

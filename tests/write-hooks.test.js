@@ -46,7 +46,7 @@ before(async () => {
   await (await createMigrator()).migrate()
   db = await (await import('@basicbenframework/core/db')).getDb()
   ;({ hooks, HOOKS } = await import('@basicbenframework/core/hooks'))
-  ;({ guardWrite, MEDIA_HOOKS } = await load('src/helpers/write-hooks.ts'))
+  ;({ guardWrite, MEDIA_HOOKS } = await load('src/services/write-hooks.ts'))
   ;({ PostController } = await load('src/controllers/PostController.ts'))
   ;({ PageController } = await load('src/controllers/PageController.ts'))
   ;({ MediaController } = await load('src/controllers/MediaController.ts'))

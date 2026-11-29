@@ -1,51 +1,6 @@
 /*
- * Tailwind, compiled at build time.
+ * App-wide rules that are not the admin's own (those are in admin.css).
  *
- * This used to be `<script src="https://cdn.tailwindcss.com">` in index.html,
- * which survived into the production build — so a deployed site downloaded a
- * compiler and generated its CSS in the browser on every visit, and lost all
- * styling whenever the CDN was unreachable. Tailwind documents that build as
- * being for development only.
- *
- * Tailwind 4 configures itself from CSS rather than a JavaScript object, so the
- * theme extensions that used to sit inline in a <script> live here.
- */
-
-@import 'tailwindcss';
-
-/*
- * Tailwind finds class names by scanning files, and it skips node_modules. A
- * site that installs the CMS builds this file from
- * node_modules/@basicbenframework/cms/lib/client, so without this line none of
- * the admin's classes were scanned and it shipped unstyled. '../' is lib/ in
- * the package and src/ here.
- */
-@source '../';
-
-@theme {
-  /* Used by the page shell in index.html. */
-  --color-dark-900: #0f0f0f;
-  --color-dark-800: #1a1a1a;
-  --color-dark-700: #222222;
-  --color-dark-600: #333333;
-
-  /* Toasts slide in. The matching slide-out and the two fades were configured
-     and never used, so they are not carried over. */
-  --animate-slide-in: slideIn 0.3s ease-out;
-
-  @keyframes slideIn {
-    0% {
-      transform: translateX(100%);
-      opacity: 0;
-    }
-    100% {
-      transform: translateX(0);
-      opacity: 1;
-    }
-  }
-}
-
-/*
  * Page transitions (transitions: true in src/routes/App.tsx): a quick
  * cross-fade. The admin's sidebar and header are the same on both sides, so
  * they read as still.

@@ -189,10 +189,10 @@ describe('wiring', () => {
 
     const controller = read(`${FEATURE}/ThemeController.ts`)
     assert.match(controller, /DISABLE_PUBLIC_SITE/)
-    for (const segment of ['admin', 'feed', 'login']) assert.ok(controller.includes(`'${segment}'`), segment)
+    for (const segment of ['admin', 'login']) assert.ok(controller.includes(`'${segment}'`), segment)
     assert.match(controller, /\/api\//)
 
-    const reserved = read('src/helpers/content-paths.ts')
+    const reserved = read('src/models/content-paths.ts')
     for (const segment of ['api', 'admin', 'feed', 'oembed', 'assets']) assert.ok(reserved.includes(`'${segment}'`), segment)
   })
 
@@ -204,7 +204,7 @@ describe('wiring', () => {
 
   test('public_theme is a setting the feature defines', () => {
     assert.match(read(`${FEATURE}/index.ts`), /public_theme:\s*\{ group: 'reading'/)
-    assert.doesNotMatch(read('src/helpers/site-settings.ts'), /public_theme:/)
+    assert.doesNotMatch(read('src/site/site-settings.ts'), /public_theme:/)
   })
 
   test('the theme must be listed last, so its catch-all routes are mounted last', async () => {

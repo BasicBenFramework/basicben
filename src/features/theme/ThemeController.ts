@@ -1,15 +1,9 @@
 import { readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { strongEtag, conditional } from '@basicbenframework/core/etag'
-import { PublicContent } from '../../models/PublicContent.ts'
-import { Settings } from '../../models/Settings.ts'
-import { ContentType, type ContentTypeRecord } from '../../models/ContentType.ts'
-import { Taxonomy } from '../../models/Taxonomy.ts'
-import { Menu } from '../../models/Menu.ts'
-import { Redirect } from '../../models/Redirect.ts'
-import { normalizeRedirectSource, RESERVED_ROUTE_SEGMENTS, POST_ROUTE_BASE } from '../../helpers/content-paths.ts'
 import { renderListing, renderEntry, renderPage, renderNotFound, pathOf, listingPath, type ThemeContext } from './templates.ts'
-import type { Request, Response } from '../../types/index.ts'
+import { PublicContent, Settings, ContentType, Taxonomy, Menu, Redirect, normalizeRedirectSource, RESERVED_ROUTE_SEGMENTS, POST_ROUTE_BASE } from '../../host/sdk.ts'
+import type { ContentTypeRecord, Request, Response } from '../../host/sdk.ts'
 
 /**
  * The reference public site, rendered on the server.
@@ -60,11 +54,10 @@ export function resetThemeCache(): void {
  */
 const SPA_SEGMENTS = new Set([
   'admin', 'login', 'register', 'logout', 'forgot-password', 'reset-password', 'invite',
-  'profile', 'posts', 'docs', 'feed'
+  // Old paths the app shell redirects: /profile, /posts and /docs/headless
+  // moved under /admin.
+  'profile', 'posts', 'docs'
 ])
-
-/** SPA_SEGMENTS that are public pages rather than the admin or sign-in. */
-const PUBLIC_SPA_SEGMENTS = new Set(['docs', 'feed'])
 
 /** The SPA's index.html, as the framework's own fallback would serve it. */
 function sendAppShell(req: Request, res: Response): void {
@@ -84,7 +77,7 @@ function sendAppShell(req: Request, res: Response): void {
     res.setHeader('Content-Type', 'text/html; charset=utf-8')
     // The admin and the sign-in screens are for people, not search results.
     // `/docs` and `/feed` are the SPA's public pages and stay indexable.
-    if (!PUBLIC_SPA_SEGMENTS.has(path.split('/')[1] ?? '')) res.setHeader('X-Robots-Tag', 'noindex')
+    res.setHeader('X-Robots-Tag', 'noindex')
     // Same rule as the framework: the shell names hashed assets, so it must
     // never be served stale.
     res.setHeader('Cache-Control', 'no-cache')

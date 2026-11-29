@@ -69,12 +69,12 @@ before(async () => {
   // Then this phase, on top of a site that already has content.
   await (await createMigrator()).migrate()
 
-  paths = await load('src/helpers/content-paths.ts')
+  paths = await load('src/models/content-paths.ts')
   model = await load('src/models/ContentType.ts')
   ContentType = model.ContentType
   ;({ Taxonomy } = await load('src/models/Taxonomy.ts'))
   ;({ PublicContent } = await load('src/models/PublicContent.ts'))
-  contentModel = await load('src/helpers/content-model.ts')
+  contentModel = await load('src/services/content-model.ts')
 })
 
 after(() => {
@@ -288,7 +288,7 @@ describe('custom types end to end', () => {
   })
 
   test('a moved custom entry gets a redirect at its own path', async () => {
-    const { redirectIfSlugChanged } = await load('src/helpers/redirects.ts')
+    const { redirectIfSlugChanged } = await load('src/services/redirects.ts')
     const before = { id: ids.recipe, slug: 'green-curry', published: 1, deleted_at: null, post_type: 'recipe' }
     await redirectIfSlugChanged('post', before, { ...before, slug: 'thai-green-curry' })
     const row = await db.get("SELECT * FROM redirects WHERE from_path = '/recipe/green-curry'")

@@ -1,13 +1,7 @@
 import { RedirectController } from '../../controllers/RedirectController.ts'
 import { auth } from '../../middleware/auth.ts'
 import { requireCapability } from '@basicbenframework/core/auth/permissions'
-
-interface Router {
-  get: (path: string, ...handlers: Function[]) => void
-  post: (path: string, ...handlers: Function[]) => void
-  put: (path: string, ...handlers: Function[]) => void
-  delete: (path: string, ...handlers: Function[]) => void
-}
+import type { Router } from '../../host/index.ts'
 
 /**
  * Admin management of redirects. The public map is `/api/v1/redirects`, in

@@ -3,7 +3,8 @@
  * `host.settings.define`.
  */
 
-import { checks, type SettingDefinition } from '../../helpers/site-settings.ts'
+import { checks } from '../../host/sdk.ts'
+import type { SettingDefinition } from '../../host/sdk.ts'
 
 /**
  * Who may become a member. See MemberController.

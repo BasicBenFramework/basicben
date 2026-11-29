@@ -9,17 +9,16 @@
  *
  * Needs the members feature (it listens to members' hooks; it imports
  * nothing of it). Without a key it registers only its settings and a health
- * check, and members sends as before. Remove this folder and its lines in
- * src/features.ts, src/client/features.ts and src/features.manifest.ts, and
- * members sends through its own queue again. How it works: README.md.
+ * check, and members sends as before. Delete this folder and run
+ * `node scripts/generate-features.js`, and members sends through its own queue again. How it works: README.md.
  */
 
-import type { Feature } from '../../host/index.ts'
-import { check } from '../../helpers/health.ts'
 import { SETTINGS, isConfigured, webhookSecret } from './config.ts'
 import { mysendboxRoutes } from './routes.ts'
 import { MEMBER_EVENTS, onMemberCreated, onMemberUpdated, onMemberDeleted, syncDirty, pullUnsubscribes } from './contacts.ts'
 import { DELIVERING_HOOK, STATUS_HOOK, deliverAsBroadcast, describeSend } from './broadcasts.ts'
+import { check } from '../../host/sdk.ts'
+import type { Feature } from '../../host/sdk.ts'
 
 const mysendbox: Feature = {
   name: 'mysendbox',

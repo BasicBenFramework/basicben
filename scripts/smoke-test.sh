@@ -85,7 +85,7 @@ CMS_TGZ="$(cd "$WORK_DIR" && ls basicbenframework-cms-*.tgz | head -1)"
 tar -tzf "$WORK_DIR/$CMS_TGZ" > "$WORK_DIR/cms-files.txt"
 CMS_FILES="$(wc -l < "$WORK_DIR/cms-files.txt" | tr -d ' ')"
 for shipped in package/lib/server/index.js package/lib/main.js package/lib/config.js package/lib/vite.js \
-               package/lib/cli/index.mjs package/lib/client/styles.css package/mail/invitation.html \
+               package/lib/cli/index.js package/lib/client/styles.css package/lib/client/admin.css package/mail/invitation.html \
                package/db/migrations/001_create_users.js; do
   grep -qx "$shipped" "$WORK_DIR/cms-files.txt" || fail "the CMS tarball is missing ${shipped#package/}"
 done
@@ -391,7 +391,7 @@ has_feature() { case " $FEATURES " in *" $1 "*) return 0 ;; *) return 1 ;; esac;
 [ "$(status /)" = "200" ] || fail "GET / returned $(status /), expected 200"
 pass "GET / serves the app"
 
-for route in /feed /posts /login; do
+for route in /admin /admin/api-reference /posts /login; do
   code="$(status $route)"
   [ "$code" = "200" ] || fail "GET $route returned $code — SPA history fallback is not working"
 done

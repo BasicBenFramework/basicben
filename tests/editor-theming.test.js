@@ -50,7 +50,7 @@ describe('nothing hardcodes a colour it cannot theme', () => {
   })
 
   test('the editor styles itself with the same variables as the admin', () => {
-    const styles = read('src/client/layouts/AdminLayout.tsx')
+    const styles = read('src/client/admin.css')
     const block = styles.slice(styles.indexOf('.markdown-editor-bar'))
 
     for (const token of ['var(--surface)', 'var(--border)', 'var(--fg)', 'var(--bg)']) {
@@ -60,7 +60,7 @@ describe('nothing hardcodes a colour it cannot theme', () => {
 })
 
 describe('the preview renders as prose', () => {
-  const styles = read('src/client/layouts/AdminLayout.tsx')
+  const styles = read('src/client/admin.css')
 
   test('every block markdown produces is styled', () => {
     // Unstyled, these collapse into a wall of same-sized text: the thing that

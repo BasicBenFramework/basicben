@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { api } from '../../../helpers/api.ts'
+import { api } from '../../lib/api.ts'
 import AdminLayout from '../../layouts/AdminLayout.tsx'
 import MarkdownEditor from '../../components/MarkdownEditor.tsx'
 import type { SnippetItem } from '../../components/admin/SnippetPicker.tsx'

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api } from '../../helpers/api.ts'
+import { api } from '../../client/lib/api.ts'
 import { useT } from '../../client/i18n/index.ts'
 import type { SettingsSectionProps } from '../../client/host/index.ts'
 import { ConfigField } from '../../client/components/admin/ConfigField.tsx'

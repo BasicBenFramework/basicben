@@ -1,15 +1,14 @@
 /**
  * The reference public site: a server-rendered theme, and the oEmbed provider.
  *
- * Remove this folder and its lines in src/features.ts, src/client/features.ts
- * and src/features.manifest.ts, and the core runs headless: the content API,
+ * Delete this folder and run `node scripts/generate-features.js`, and the core runs headless: the content API,
  * feeds and sitemap are core and carry on. Listed last, because its `/:slug`
  * and `/:base/:slug` routes would catch any route mounted after them.
  */
 
-import { checks } from '../../helpers/site-settings.ts'
-import type { Feature } from '../../host/index.ts'
 import { themeRoutes } from './routes.ts'
+import { checks } from '../../host/sdk.ts'
+import type { Feature } from '../../host/sdk.ts'
 
 const theme: Feature = {
   name: 'theme',

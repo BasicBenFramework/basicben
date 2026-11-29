@@ -18,9 +18,9 @@ import { fileURLToPath } from 'node:url'
 import { gunzipSync } from 'node:zlib'
 import { DatabaseSync } from 'node:sqlite'
 
-import { recordHeartbeat, readHeartbeats, HEARTBEATS } from '../src/helpers/heartbeat.ts'
+import { recordHeartbeat, readHeartbeats, HEARTBEATS } from '../src/ops/heartbeat.ts'
 import { CMS_MIGRATIONS } from '../src/config.ts'
-import { evaluateHealth, overallStatus, pendingMigrations, databaseFacts, migrationFilesIn, isServerless, ago } from '../src/helpers/health.ts'
+import { evaluateHealth, overallStatus, pendingMigrations, databaseFacts, migrationFilesIn, isServerless, ago } from '../src/ops/health.ts'
 import {
   backupBaseName,
   parseBackupName,
@@ -34,8 +34,8 @@ import {
   isGzip,
   restoreBackup,
   nonEmptyTables
-} from '../src/cli/lib/backup.mjs'
-import { readExport } from '../src/cli/lib/json-import.mjs'
+} from '../src/cli/lib/backup.ts'
+import { readExport } from '../src/cli/lib/json-import.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const CORE = join(ROOT, 'node_modules/@basicbenframework/core/src/db')
@@ -217,7 +217,7 @@ describe('site health', () => {
   })
 
   test('scheduled publishing reports in', () => {
-    assert.match(read('src/helpers/publish-due.ts'), /recordHeartbeat\(.*HEARTBEATS\.PUBLISH_DUE/)
+    assert.match(read('src/services/publish-due.ts'), /recordHeartbeat\(.*HEARTBEATS\.PUBLISH_DUE/)
   })
 })
 
@@ -426,11 +426,11 @@ describe('backups', () => {
     const site = JSON.parse(read('site/package.json'))
     assert.strictEqual(site.scripts.backup, 'basicben-cms backup')
     assert.strictEqual(site.scripts.restore, 'basicben-cms restore')
-    const bin = read('src/cli/index.mjs')
-    assert.match(bin, /backup: '\.\/backup\.mjs'/)
-    assert.match(bin, /restore: '\.\/restore\.mjs'/)
-    assert.strictEqual(JSON.parse(read('package.json')).bin['basicben-cms'], './lib/cli/index.mjs')
-    assert.match(read('src/cli/backup.mjs'), /log\(PERSONAL_DATA_WARNING\)/)
+    const bin = read('src/cli/index.ts')
+    assert.match(bin, /backup: '\.\/backup'/)
+    assert.match(bin, /restore: '\.\/restore'/)
+    assert.strictEqual(JSON.parse(read('package.json')).bin['basicben-cms'], './lib/cli/index.js')
+    assert.match(read('src/cli/backup.ts'), /log\(PERSONAL_DATA_WARNING\)/)
     // Backups hold personal data: ignored here and in every new site.
     assert.match(read('.gitignore'), /^backups\/$/m)
     assert.match(read('site/gitignore'), /^backups\/$/m)

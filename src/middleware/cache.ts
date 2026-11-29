@@ -13,7 +13,7 @@
  */
 
 import { strongEtag, conditional } from '@basicbenframework/core/etag'
-import { credentialHeaders } from '../helpers/access.ts'
+import { credentialHeaders } from '../services/access.ts'
 import type { Request, Response } from '../types/index.ts'
 
 type Next = () => void

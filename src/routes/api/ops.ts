@@ -3,11 +3,7 @@ import { auth } from '../../middleware/auth.ts'
 import { requireSession } from '../../middleware/api-auth.ts'
 import { healthActionLimit } from '../../middleware/rate-limits.ts'
 import { requireRole, ROLES } from '@basicbenframework/core/auth/permissions'
-
-interface Router {
-  get: (path: string, ...handlers: Function[]) => void
-  post: (path: string, ...handlers: Function[]) => void
-}
+import type { Router } from '../../host/index.ts'
 
 /**
  * Operations: site health and the maintenance cron.

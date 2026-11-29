@@ -8,10 +8,7 @@
     "rootDir": "src",
     "outDir": "lib",
     "declaration": true,
-    "rewriteRelativeImportExtensions": true,
-    // src/cli is JavaScript, compiled only to rewrite its .ts imports to .js.
-    "allowJs": true,
-    "checkJs": false
+    "rewriteRelativeImportExtensions": true
   },
   "include": ["src", "vite-env.d.ts"],
   "exclude": ["src/**/*.test.js", "src/**/*.test.ts"]

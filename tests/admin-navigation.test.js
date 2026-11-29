@@ -161,8 +161,9 @@ describe('the sidebar does not flicker on the way between screens', () => {
     // between them read as one list again. Both the toggle and the
     // narrow-screen breakpoint have to do it — the media query collapses the
     // sidebar without touching the toggle's state.
-    assert.match(layout, /\.admin-sidebar\.closed \.admin-nav-section-label \{ display: none; \}/)
-    assert.match(layout, /\.admin-sidebar \.admin-nav-section-label,/)
+    const styles = read('src/client/admin.css')
+    assert.match(styles, /\.admin-sidebar\.closed \.admin-nav-section-label \{ display: none; \}/)
+    assert.match(styles, /\.admin-sidebar \.admin-nav-section-label,/)
   })
 
   test('every menu path has an icon of its own', () => {
@@ -190,7 +191,7 @@ describe('the sidebar does not flicker on the way between screens', () => {
 })
 
 describe("the admin's vertical rhythm", () => {
-  const layout = read('src/client/layouts/AdminLayout.tsx')
+  const layout = read('src/client/admin.css')
 
   test('a grid is spaced beneath like a card is', () => {
     // The stats row sat flush against the card below it, because only cards

@@ -2,13 +2,7 @@ import { MediaController } from '../../controllers/MediaController.ts'
 import { auth } from '../../middleware/auth.ts'
 import { authOrToken } from '../../middleware/api-auth.ts'
 import { requireCapability } from '@basicbenframework/core/auth/permissions'
-
-interface Router {
-  get: (path: string, ...handlers: Function[]) => void
-  post: (path: string, ...handlers: Function[]) => void
-  put: (path: string, ...handlers: Function[]) => void
-  delete: (path: string, ...handlers: Function[]) => void
-}
+import type { Router } from '../../host/index.ts'
 
 // The Admin API for media: a session, or an API token holding media:write,
 // acting as its owner — so `media.upload` below is the owner's capability, and

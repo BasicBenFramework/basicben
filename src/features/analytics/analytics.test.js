@@ -23,9 +23,9 @@ import {
 } from './helpers.ts'
 import { recordHit, purge, summary, analyticsSettings, clearSaltCache, OTHER, MAX_PATHS_PER_DAY, PURGE_HEARTBEAT } from './model.ts'
 import analyticsFeature from './index.ts'
-import { readHeartbeats } from '../../helpers/heartbeat.ts'
-import { validateSettings, defineSettings } from '../../helpers/site-settings.ts'
-import { NEVER_EXPORTED } from '../../helpers/export-data.ts'
+import { readHeartbeats } from '../../ops/heartbeat.ts'
+import { validateSettings, defineSettings } from '../../site/site-settings.ts'
+import { NEVER_EXPORTED } from '../../ops/export-data.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..')
 const CORE = join(ROOT, 'node_modules/@basicbenframework/core/src/db')

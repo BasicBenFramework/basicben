@@ -1,9 +1,9 @@
 import { getDb } from '@basicbenframework/core/db'
 import { absoluteUrl } from '@basicbenframework/core/storage'
 import type { Settings as SettingsType } from '../types/index.ts'
-import { SITE_DEFAULTS } from '../helpers/site-settings.ts'
-import { siteUrl } from '../helpers/site.ts'
-import { configValue } from '../helpers/config.ts'
+import { SITE_DEFAULTS } from '../site/site-settings.ts'
+import { siteUrl } from '../site/site.ts'
+import { configValue } from '../site/config.ts'
 
 /** What `/api/v1/site` reports. See `siteInfo()`. */
 export interface PublicSiteInfo {
@@ -25,7 +25,7 @@ export interface PublicSiteInfo {
   locale: string
   /**
    * Admin-authored HTML for the front end to insert verbatim. Not sanitised —
-   * see `SETTINGS` in helpers/site-settings.ts for why that is safe.
+   * see `SETTINGS` in site/site-settings.ts for why that is safe.
    */
   code_injection: { head: string; foot: string }
 }
@@ -63,7 +63,7 @@ export const Settings = {
 
   // The group is rewritten on conflict too. Keys saved through the old
   // free-form update all landed in 'general'; saving them again files them
-  // where their definition in helpers/site-settings.ts says they belong.
+  // where their definition in site/site-settings.ts says they belong.
   async set(key: string, value: string | number | boolean | object, groupName = 'general'): Promise<void> {
     const db = await getDb()
     const stringValue = typeof value === 'object' ? JSON.stringify(value) : String(value)
@@ -96,7 +96,7 @@ export const Settings = {
   },
 
   // Convenience methods for common settings
-  // SITE_NAME, when set, wins over the setting: see helpers/config.ts.
+  // SITE_NAME, when set, wins over the setting: see site/config.ts.
   async getSiteName(): Promise<string> {
     return configValue('SITE_NAME') || (await this.get('site_name')) || 'My BasicBen Blog'
   },

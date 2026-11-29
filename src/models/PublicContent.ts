@@ -7,23 +7,22 @@
  * fields to strip would do. The admin models keep using `*`; they answer to a
  * signed-in user whose role was already checked.
  *
+ * The queries and the shapes they return live here; turning rows into those
+ * shapes is public-shapes.ts, and the share cards and JSON-LD public-seo.ts.
+ *
  * Comments are absent from this surface deliberately: the table stores
  * `author_email` for unauthenticated commenters, and a public feed of reader
  * email addresses is a data-protection incident rather than a feature.
  */
 
 import { getDb } from '@basicbenframework/core/db'
-import { absoluteUrl } from '@basicbenframework/core/storage'
-import { getStorage } from '../helpers/storage.ts'
-import { livePost, livePage, parseStoredTimestamp } from './visibility.ts'
-import { responsiveImage, type ResponsiveImage } from '../helpers/images.ts'
-import { siteUrl } from '../helpers/site.ts'
-import { publicExcerpt, isGated } from '../helpers/gating.ts'
-import { mayRead, visibilityOf, type Viewer } from '../helpers/access.ts'
-import { excerpt as plainText } from '@basicbenframework/core/content'
-import { ContentType, publicFieldValues, type ContentTypeRecord } from './ContentType.ts'
+import { getStorage } from '../site/storage.ts'
+import { livePost, livePage } from './visibility.ts'
+import type { ResponsiveImage } from './images.ts'
+import type { Viewer } from '../services/access.ts'
 import { taxonomyWhere } from './Taxonomy.ts'
-import { entryPath } from '../helpers/content-paths.ts'
+import { mediaUrl } from './public-seo.ts'
+import { shapePosts, shapePages, shapeAuthors, type PostRow, type PageRow, type AuthorRow } from './public-shapes.ts'
 
 export type ContentFormat = 'html' | 'markdown'
 
@@ -96,45 +95,6 @@ export interface SocialCard {
   title: string
   description: string | null
   image_url: string | null
-}
-
-/** The social and indexing columns posts and pages share. */
-interface SeoRow {
-  og_title: string | null
-  og_description: string | null
-  og_image_path: string | null
-  twitter_title: string | null
-  twitter_description: string | null
-  twitter_image_path: string | null
-  canonical_url: string | null
-  noindex: number | boolean | null
-  featured_image_width: number | null
-  featured_image_height: number | null
-  featured_image_alt: string | null
-  publish_at: string | null
-}
-
-interface PostRow extends SeoRow {
-  id: number
-  post_type: string | null
-  fields: string | null
-  slug: string | null
-  title: string
-  excerpt: string | null
-  content: string
-  content_html: string | null
-  featured_image_path: string | null
-  author_id: number | null
-  author_name: string | null
-  author_slug: string | null
-  author_bio: string | null
-  author_website: string | null
-  author_avatar_path: string | null
-  meta_title: string | null
-  meta_description: string | null
-  visibility: string | null
-  created_at: string
-  updated_at: string
 }
 
 /** Named once so the list and single-item queries cannot drift apart. */
@@ -215,15 +175,64 @@ const PAGE_JOINS = `
   LEFT JOIN media AS twitter_media ON twitter_media.id = pages.twitter_image
 `
 
-const MAX_PER_PAGE = 100
+/** The filters a post listing and a feed share. Each takes a slug or an id. */
+export interface PostFilters {
+  category?: string
+  tag?: string
+  author?: string
+  /** Title or excerpt contains. The content API only; feeds take no search. */
+  search?: string
+}
 
-/** Clamp paging so a consumer cannot ask for the whole table in one request. */
-export function paging(query: Record<string, string>) {
-  const page = Math.max(1, Number(query.page) || 1)
-  const requested = Number(query.per_page) || 10
-  const perPage = Math.min(MAX_PER_PAGE, Math.max(1, requested))
+/**
+ * The WHERE fragments for `?category=`, `?tag=`, `?author=` and `?search=`,
+ * against the posts table aliased `alias`.
+ *
+ * One builder for the content API and the feeds, so `/feed.xml?category=x`
+ * and `/api/v1/posts?category=x` can never select different posts.
+ *
+ * - **category** matches *any* of the post's categories, from
+ *   `post_categories` — the join table is authoritative (migration 019);
+ *   `posts.category_id` is only the primary one, kept in step with it. A post
+ *   filed under both "AI" and "Jobs" belongs in either listing.
+ * - Every filter accepts a slug or an id, because a consumer holding either
+ *   should not have to look the other up first.
+ */
+export function postFilterWhere(alias: string, filters: PostFilters): { where: string[]; params: unknown[] } {
+  const where: string[] = []
+  const params: unknown[] = []
+  const { category, tag, author, search } = filters
 
-  return { page, perPage, offset: (page - 1) * perPage }
+  if (category) {
+    where.push(`${alias}.id IN (
+        SELECT pc.post_id FROM post_categories pc
+        JOIN categories ON categories.id = pc.category_id
+        WHERE categories.slug = ? OR categories.id = ?
+      )`)
+    params.push(category, Number(category) || -1)
+  }
+
+  if (tag) {
+    where.push(`${alias}.id IN (
+        SELECT pt.post_id FROM post_tags pt
+        JOIN tags ON tags.id = pt.tag_id
+        WHERE tags.slug = ? OR tags.id = ?
+      )`)
+    params.push(tag, Number(tag) || -1)
+  }
+
+  if (author) {
+    // An author archive: every post by one person.
+    where.push(`${alias}.user_id IN (SELECT users.id FROM users WHERE users.slug = ? OR users.id = ?)`)
+    params.push(author, Number(author) || -1)
+  }
+
+  if (search) {
+    where.push(`(${alias}.title LIKE ? OR ${alias}.excerpt LIKE ?)`)
+    params.push(`%${search}%`, `%${search}%`)
+  }
+
+  return { where, params }
 }
 
 /** `?format=markdown` returns the source; anything else returns rendered HTML. */
@@ -273,40 +282,10 @@ export const PublicContent = {
     where.push(...terms.where)
     params.push(...terms.params)
 
-    if (category) {
-      // Matches on *any* of the post's categories, not just its primary one —
-      // a post filed under both "AI" and "Jobs" belongs in either listing.
-      // Accepts a slug or an id, because a consumer holding either should not
-      // have to look the other up first.
-      where.push(`posts.id IN (
-        SELECT pc.post_id FROM post_categories pc
-        JOIN categories ON categories.id = pc.category_id
-        WHERE categories.slug = ? OR categories.id = ?
-      )`)
-      params.push(category, Number(category) || -1)
-    }
-
-    if (tag) {
-      where.push(`posts.id IN (
-        SELECT pt.post_id FROM post_tags pt
-        JOIN tags ON tags.id = pt.tag_id
-        WHERE tags.slug = ? OR tags.id = ?
-      )`)
-      params.push(tag, Number(tag) || -1)
-    }
-
-    if (author) {
-      // An author archive: every post by one person. Slug or id, for the same
-      // reason categories accept either — a consumer holding one should not
-      // have to look up the other first.
-      where.push('(users.slug = ? OR users.id = ?)')
-      params.push(author, Number(author) || -1)
-    }
-
-    if (search) {
-      where.push('(posts.title LIKE ? OR posts.excerpt LIKE ?)')
-      params.push(`%${search}%`, `%${search}%`)
-    }
+    // Shared with the feeds, so the two never select different posts.
+    const filtered = postFilterWhere('posts', { category, tag, author, search })
+    where.push(...filtered.where)
+    params.push(...filtered.params)
 
     const clause = `WHERE ${where.join(' AND ')}`
 
@@ -609,328 +588,6 @@ export interface PublicMedia {
   created_at: string
 }
 
-interface PageRow extends SeoRow {
-  id: number
-  slug: string
-  title: string
-  content: string
-  content_html: string | null
-  featured_image_path: string | null
-  meta_title: string | null
-  meta_description: string | null
-  created_at: string
-  updated_at: string
-}
-
-/** An author row as the archive queries return it: the profile, plus a count. */
-interface AuthorRow {
-  id: number
-  name: string
-  slug: string | null
-  bio: string | null
-  website: string | null
-  avatar_path: string | null
-  post_count: number | string
-}
-
-/** Warned about once per process; a per-request warning would be a log flood. */
-let warnedAboutRelativeMedia = false
-
-/**
- * A media URL a consumer somewhere else can actually fetch.
- *
- * The adapter method is `publicUrl`. This surface called `storage.url`, which
- * neither adapter has ever defined, so every media read and every post carrying
- * a featured image threw a TypeError. It went unnoticed because the smoke test
- * only ever checked that a `content:read` token is refused `/api/v1/media` —
- * a scope failure returns before the controller runs.
- *
- * The URL is then resolved against `APP_URL`, because the local driver serves
- * from the app's own origin and returns `/uploads/...`. That is correct for the
- * bundled frontend and meaningless to a static build on another host. Refusing
- * to serve media at all under the local driver was the other option; it makes
- * the same-origin case worse and tells the consumer nothing, where an absolute
- * URL at least works whenever the app is reachable.
- */
-function mediaUrl(storage: { publicUrl: (key: string) => string }, path: string): string {
-  const url = absoluteUrl(storage.publicUrl(path))
-
-  if (!warnedAboutRelativeMedia && url.startsWith('/')) {
-    warnedAboutRelativeMedia = true
-    console.warn(
-      `[api] Serving relative media URLs (${url}). A consumer on another origin ` +
-        'cannot resolve them — set APP_URL, or configure object storage with a publicUrl.'
-    )
-  }
-
-  return url
-}
-
-/**
- * Attach tags and resolve image URLs for a batch of posts.
- *
- * Tags come back in one query for the whole page rather than one per post — the
- * N+1 here would be invisible on a seeded database and painful on a real one.
- */
-async function shapePosts(rows: PostRow[], format: ContentFormat, viewer: Viewer | null = null): Promise<PublicPost[]> {
-  if (rows.length === 0) return []
-
-  const db = await getDb()
-  const ids = rows.map((row) => row.id)
-  const placeholders = ids.map(() => '?').join(', ')
-
-  const group = (
-    rowsFor: Array<{ post_id: number; id: number; name: string; slug: string }>
-  ) => {
-    const byPost = new Map<number, Array<{ id: number; name: string; slug: string }>>()
-
-    for (const row of rowsFor) {
-      const list = byPost.get(row.post_id) ?? []
-      list.push({ id: row.id, name: row.name, slug: row.slug })
-      byPost.set(row.post_id, list)
-    }
-
-    return byPost
-  }
-
-  // Both in one query each for the whole page rather than one per post: the
-  // N+1 here is invisible on a seeded database and painful on a real one.
-  const tagsByPost = group(
-    (await db.all(
-      `SELECT pt.post_id, t.id, t.name, t.slug
-       FROM post_tags pt
-       JOIN tags t ON t.id = pt.tag_id
-       WHERE pt.post_id IN (${placeholders})
-       ORDER BY t.name ASC`,
-      ids
-    )) as Array<{ post_id: number; id: number; name: string; slug: string }>
-  )
-
-  const categoriesByPost = group(
-    (await db.all(
-      `SELECT pc.post_id, c.id, c.name, c.slug
-       FROM post_categories pc
-       JOIN categories c ON c.id = pc.category_id
-       WHERE pc.post_id IN (${placeholders})
-       ORDER BY c.name ASC`,
-      ids
-    )) as Array<{ post_id: number; id: number; name: string; slug: string }>
-  )
-
-  const types = await ContentType.all()
-  const termsByPost = await customTerms(db, ids, placeholders)
-  const storage = await getStorage()
-
-  return rows.map((gatedRow) => {
-    // Every field derived from the excerpt (OG, Twitter, structured data)
-    // reads it from this row, so the gated excerpt is decided once, here.
-    const row = mayRead(gatedRow, viewer)
-      ? gatedRow
-      : { ...gatedRow, excerpt: publicExcerpt(gatedRow.excerpt, plainText(gatedRow.content ?? '', Number.MAX_SAFE_INTEGER), gatedRow.visibility, viewer) }
-
-    return {
-    id: row.id,
-    slug: row.slug,
-    title: row.title,
-    excerpt: row.excerpt,
-    ...contentFor(row.content, row.content_html, format),
-    // A gated post is still listed; only its body is withheld, after the
-    // format is decided so `format` still says what a member would get.
-    ...(mayRead(row, viewer) ? {} : { content: null }),
-    visibility: visibilityOf(row.visibility),
-    gated: !mayRead(row, viewer),
-    featured_image_url:
-      row.featured_image_path && storage ? mediaUrl(storage, row.featured_image_path) : null,
-    author: row.author_name,
-    // `author` stays the display name it has always been — changing its type
-    // would break every consumer reading a byline — and the profile arrives
-    // beside it, so a static build can render a face and a biography without a
-    // second request per post.
-    author_profile: shapeAuthor(row, storage),
-    categories: categoriesByPost.get(row.id) ?? [],
-    tags: tagsByPost.get(row.id) ?? [],
-    type: row.post_type || 'post',
-    // Custom fields can carry the substance of an entry (a recipe's method),
-    // so a gated entry withholds them with the body.
-    fields: mayRead(row, viewer) ? fieldsFor(types, row) : null,
-    terms: termsByPost.get(row.id) ?? {},
-    meta_title: row.meta_title,
-    meta_description: row.meta_description,
-    ...seoFor(row, storage, row.excerpt),
-    structured_data: blogPosting(row, storage, types),
-    published_at: iso(row.publish_at ?? row.created_at),
-    updated_at: row.updated_at
-    }
-  })
-}
-
-/** Pages, with their featured image resolved in one adapter lookup per batch. */
-async function shapePages(rows: PageRow[], format: ContentFormat): Promise<PublicPage[]> {
-  const storage = await getStorage()
-
-  return rows.map((row) => ({
-    id: row.id,
-    slug: row.slug,
-    title: row.title,
-    ...contentFor(row.content, row.content_html, format),
-    featured_image_url:
-      row.featured_image_path && storage ? mediaUrl(storage, row.featured_image_path) : null,
-    meta_title: row.meta_title,
-    meta_description: row.meta_description,
-    // A page has no excerpt, so its share cards fall back to the start of its
-    // body rather than to nothing.
-    ...seoFor(row, storage, plainText(row.content ?? '', 160) || null),
-    published_at: iso(row.created_at),
-    updated_at: row.updated_at
-  }))
-}
-
-type Storage = { publicUrl: (key: string) => string }
-
-/** A stored timestamp as ISO 8601 UTC, whichever form the driver returned. */
-function iso(value: string): string {
-  const time = parseStoredTimestamp(value)
-  return Number.isNaN(time) ? value : new Date(time).toISOString()
-}
-
-/**
- * The featured image, the share cards and the indexing flags.
- *
- * Every fallback is applied here so a consumer can render tags straight from
- * the response: an og title falls back to the meta title and then the title,
- * a twitter card falls back to the og card, and a card image falls back to
- * the featured image.
- */
-function seoFor(
-  row: SeoRow & { title: string; meta_title: string | null; meta_description: string | null; featured_image_path: string | null },
-  storage: Storage,
-  excerpt: string | null
-) {
-  const featuredUrl = row.featured_image_path ? mediaUrl(storage, row.featured_image_path) : null
-  const featured = responsiveImage(featuredUrl, {
-    width: row.featured_image_width,
-    height: row.featured_image_height,
-    alt: row.featured_image_alt
-  })
-
-  const og: SocialCard = {
-    title: row.og_title || row.meta_title || row.title,
-    description: row.og_description || row.meta_description || excerpt || null,
-    image_url: row.og_image_path ? mediaUrl(storage, row.og_image_path) : featuredUrl
-  }
-
-  const twitter: SocialCard = {
-    title: row.twitter_title || og.title,
-    description: row.twitter_description || og.description,
-    image_url: row.twitter_image_path ? mediaUrl(storage, row.twitter_image_path) : og.image_url
-  }
-
-  return {
-    featured_image: featured,
-    og,
-    twitter,
-    canonical_url: row.canonical_url || null,
-    noindex: Boolean(Number(row.noindex ?? 0))
-  }
-}
-
-/** schema.org BlogPosting for a post, for a front end to embed as JSON-LD. */
-function blogPosting(row: PostRow, storage: Storage, types: ContentTypeRecord[] = []): Record<string, unknown> {
-  const site = siteUrl()
-  const image = row.og_image_path
-    ? mediaUrl(storage, row.og_image_path)
-    : row.featured_image_path ? mediaUrl(storage, row.featured_image_path) : undefined
-
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'BlogPosting',
-    headline: row.meta_title || row.title,
-    ...(row.meta_description || row.excerpt ? { description: row.meta_description || row.excerpt } : {}),
-    ...(image ? { image } : {}),
-    datePublished: iso(row.publish_at ?? row.created_at),
-    dateModified: iso(row.updated_at),
-    ...(row.author_name
-      ? {
-          author: {
-            '@type': 'Person',
-            name: row.author_name,
-            ...(row.author_slug && site ? { url: `${site}/author/${row.author_slug}` } : {})
-          }
-        }
-      : {}),
-    // `entryPath` gives a plain post `/blog/:slug` exactly as before, and a
-    // custom type its own route base.
-    ...(site ? { mainEntityOfPage: row.canonical_url || `${site}${entryPath(routeBaseOf(types, row.post_type), row.slug, row.id)}` } : {}),
-    // Members-only: say so, as Google asks of paywalled content, so a page
-    // that shows crawlers only the excerpt is not read as cloaking.
-    ...(isGated(row.visibility) ? { isAccessibleForFree: false } : {})
-  }
-}
-
-/**
- * The author columns a post query joins, as one object.
- *
- * Returns null when the join produced no author at all, which the shape
- * documents: a post whose account was deleted still has words worth serving.
- */
-function shapeAuthor(
-  row: PostRow,
-  storage: Storage | null
-): PublicPost['author_profile'] {
-  if (row.author_id === null || row.author_id === undefined) return null
-
-  return {
-    id: row.author_id,
-    name: row.author_name ?? '',
-    slug: row.author_slug,
-    bio: row.author_bio,
-    website: row.author_website,
-    avatar_url:
-      row.author_avatar_path && storage ? mediaUrl(storage, row.author_avatar_path) : null
-  }
-}
-
-/** Author archive rows, with avatars resolved and counts made numbers. */
-async function shapeAuthors(rows: AuthorRow[]): Promise<PublicAuthor[]> {
-  const storage = rows.some((row) => row.avatar_path) ? await getStorage() : null
-
-  return rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    slug: row.slug,
-    bio: row.bio,
-    website: row.website,
-    avatar_url: row.avatar_path && storage ? mediaUrl(storage, row.avatar_path) : null,
-    // Postgres returns bigint counts as strings rather than lose precision.
-    post_count: Number(row.post_count) || 0
-  }))
-}
-
-/**
- * The content in the requested format, and the format actually returned.
- *
- * `content` is the Markdown source and is always present; `content_html` is a
- * cache of it that can be missing on rows written before rendering existed
- * (the column arrived in migration 017). Two wrong answers were available
- * there: return an empty string, losing the post silently, or return Markdown
- * while labelling it HTML, which a consumer would inject into a page as markup.
- *
- * So it falls back to the source *and* says so. A consumer that cares can check
- * `format`; one that does not still gets the words. Running
- * `basicben content:rerender` fills the cache and the fallback stops firing.
- */
-function contentFor(
-  markdown: string,
-  html: string | null,
-  format: ContentFormat
-): { content: string; format: ContentFormat } {
-  if (format === 'markdown') return { content: markdown, format: 'markdown' }
-
-  if (html) return { content: html, format: 'html' }
-
-  return { content: markdown, format: 'markdown' }
-}
-
 // --- Content types and custom taxonomies (migrations 038–040) ---------------
 
 /**
@@ -945,41 +602,4 @@ function typeWhere(alias: string, type: string): { where: string; params: unknow
   if (type === 'any') return { where: `${alias}.post_type IN (${publicTypes})`, params: [] }
 
   return { where: `(${alias}.post_type = ? AND ${alias}.post_type IN (${publicTypes}))`, params: [type] }
-}
-
-function routeBaseOf(types: ContentTypeRecord[], key: string | null): string | null {
-  if (!key || key === 'post') return null
-  return types.find((type) => type.key === key)?.route_base ?? null
-}
-
-/** A post's custom field values, limited to what its type declares now. */
-function fieldsFor(types: ContentTypeRecord[], row: PostRow): Record<string, unknown> {
-  const type = types.find((candidate) => candidate.key === (row.post_type || 'post'))
-  if (!type || !type.supports.custom_fields) return {}
-  return publicFieldValues(type.fields, row.fields)
-}
-
-/** Custom terms for a page of posts, in one query, grouped by taxonomy key. */
-async function customTerms(
-  db: { all: (sql: string, params?: unknown[]) => Promise<unknown[]> },
-  ids: number[],
-  placeholders: string
-): Promise<Map<number, PublicPost['terms']>> {
-  const rows = (await db.all(
-    `SELECT tr.post_id, taxonomies.key AS taxonomy, terms.id, terms.name, terms.slug
-     FROM term_relationships tr
-     JOIN terms ON terms.id = tr.term_id
-     JOIN taxonomies ON taxonomies.id = terms.taxonomy_id
-     WHERE taxonomies.is_public = 1 AND tr.post_id IN (${placeholders})
-     ORDER BY terms.name ASC`,
-    ids
-  )) as Array<{ post_id: number; taxonomy: string; id: number; name: string; slug: string }>
-
-  const byPost = new Map<number, PublicPost['terms']>()
-  for (const row of rows) {
-    const terms = byPost.get(Number(row.post_id)) ?? {}
-    ;(terms[row.taxonomy] ??= []).push({ id: Number(row.id), name: row.name, slug: row.slug })
-    byPost.set(Number(row.post_id), terms)
-  }
-  return byPost
 }

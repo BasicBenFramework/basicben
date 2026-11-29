@@ -1,6 +1,6 @@
 import { getDb } from '@basicbenframework/core/db'
-import { insertRow } from '../helpers/insert-row.ts'
-import { MAX_DEPTH, type CommentStatus } from '../helpers/comment-guard.ts'
+import { insertRow } from './insert-row.ts'
+import { MAX_DEPTH, type CommentStatus } from '../services/comment-guard.ts'
 import type { Comment as CommentType } from '../types/index.ts'
 
 interface CreateCommentData {

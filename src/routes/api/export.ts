@@ -2,10 +2,7 @@ import { ExportController } from '../../controllers/ExportController.ts'
 import { auth } from '../../middleware/auth.ts'
 import { requireSession } from '../../middleware/api-auth.ts'
 import { requireRole, ROLES } from '@basicbenframework/core/auth/permissions'
-
-interface Router {
-  get: (path: string, ...handlers: Function[]) => void
-}
+import type { Router } from '../../host/index.ts'
 
 export default (router: Router) => {
   // Admins only, by role rather than capability: an export carries every

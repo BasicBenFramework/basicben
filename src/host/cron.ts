@@ -14,10 +14,10 @@
 
 import { timingSafeEqual } from 'node:crypto'
 import { getDb } from '@basicbenframework/core/db'
-import { recordHeartbeat, readHeartbeats } from '../helpers/heartbeat.ts'
+import { recordHeartbeat, readHeartbeats } from '../ops/heartbeat.ts'
 import { cronTaskList, type CronTask } from './index.ts'
 import type { Request, Response } from '../types/index.ts'
-import { refreshConfig } from '../helpers/config.ts'
+import { refreshConfig } from '../site/config.ts'
 
 export interface TickResult {
   ran: Record<string, unknown>

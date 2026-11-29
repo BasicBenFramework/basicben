@@ -1,10 +1,6 @@
 import { EmailVerificationController } from '../../controllers/EmailVerificationController.ts'
 import { auth } from '../../middleware/auth.ts'
-
-interface Router {
-  get: (path: string, ...handlers: Function[]) => void
-  post: (path: string, ...handlers: Function[]) => void
-}
+import type { Router } from '../../host/index.ts'
 
 export default (router: Router) => {
   // Public: this is the target of the emailed link, so it cannot require a

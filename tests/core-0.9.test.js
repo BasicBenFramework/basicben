@@ -47,9 +47,9 @@ test('the spread writes name their columns rather than trusting the data', () =>
 })
 
 test('insertRow allows exactly the keys of the row it is given', async () => {
-  const { insertRow } = await import(pathToFileURL(join(ROOT, 'src/helpers/insert-row.ts')).href)
+  const { insertRow } = await import(pathToFileURL(join(ROOT, 'src/models/insert-row.ts')).href)
   assert.equal(typeof insertRow, 'function')
-  assert.match(readFileSync(join(ROOT, 'src/helpers/insert-row.ts'), 'utf-8'), /\.only\(\.\.\.Object\.keys\(row\)\)\.insert\(row\)/)
+  assert.match(readFileSync(join(ROOT, 'src/models/insert-row.ts'), 'utf-8'), /\.only\(\.\.\.Object\.keys\(row\)\)\.insert\(row\)/)
 })
 
 test('a repeated query key reaches the CMS as its last value', async () => {

@@ -11,7 +11,7 @@
 import { randomBytes } from 'node:crypto'
 import { getDb } from '@basicbenframework/core/db'
 import { utcDay, daysBefore, visitorHash, fillSeries } from './helpers.ts'
-import { recordHeartbeat } from '../../helpers/heartbeat.ts'
+import { recordHeartbeat } from '../../host/sdk.ts'
 
 /** The heartbeat the purge records; the analytics health check reads it. */
 export const PURGE_HEARTBEAT = 'analytics_purge'

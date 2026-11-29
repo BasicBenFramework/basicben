@@ -1,15 +1,13 @@
 import { hooks, HOOKS } from '@basicbenframework/core/hooks'
 import { ThemeController, themeEnabled } from './ThemeController.ts'
 import { OEmbedController } from './OEmbedController.ts'
-import { publicApiLimit } from '../../middleware/rate-limits.ts'
-import { publishDueOpportunistically } from '../../helpers/publish-due.ts'
-
-import type { Router } from '../../host/index.ts'
+import { publicApiLimit, publishDueOpportunistically } from '../../host/sdk.ts'
+import type { Router } from '../../host/sdk.ts'
 
 /**
  * The reference public site (server-rendered theme) and the oEmbed provider.
  *
- * This feature goes **last** in src/features.ts, so these routes are mounted
+ * This feature goes **last** in a site's `features` list, so these routes are mounted
  * after core's and every other feature's. The router answers
  * with the first route that matches, and `/:slug` and `/:base/:slug` match a
  * great deal: registered last, `/api/...`, `/feed.xml`, `/sitemap.xml` and

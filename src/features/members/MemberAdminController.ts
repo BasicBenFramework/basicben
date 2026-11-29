@@ -12,13 +12,13 @@ import { can } from '@basicbenframework/core/auth/permissions'
 import { getDb } from '@basicbenframework/core/db'
 import { Member, MEMBER_STATUSES, normalizeLabels, looksLikeEmail, type MemberRow, type MemberStatus } from './Member.ts'
 import { normalizeEmail } from './session.ts'
-import { paginationFrom, meta } from '../../models/pagination.ts'
 import { parseCsv, toCsv } from './csv.ts'
-import { newsletterFor, sendTestNewsletter, kickNewsletterQueue } from './newsletter.ts'
-import { emailSendLimiter } from '../../middleware/rate-limits.ts'
+import { newsletterFor, sendTestNewsletter } from './newsletter.ts'
+import { kickNewsletterQueue } from './newsletter-endpoints.ts'
 import { hooks } from '@basicbenframework/core/hooks'
 import { NEWSLETTER_HOOKS } from './events.ts'
-import type { Request, Response } from '../../types/index.ts'
+import { paginationFrom, meta, emailSendLimiter } from '../../host/sdk.ts'
+import type { Request, Response } from '../../host/sdk.ts'
 
 /** Rows one import request may carry. Sequential inserts on a remote database are not free. */
 export const MAX_IMPORT_ROWS = 5000

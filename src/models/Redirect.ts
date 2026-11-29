@@ -19,7 +19,7 @@
  */
 
 import { getDb } from '@basicbenframework/core/db'
-import { normalizeRedirectSource, normalizeRedirectTarget, targetPath } from '../helpers/content-paths.ts'
+import { normalizeRedirectSource, normalizeRedirectTarget, targetPath } from './content-paths.ts'
 
 export interface RedirectRow {
   id: number

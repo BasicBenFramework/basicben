@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useAuth, useNavigate, useParams, usePath } from '@basicbenframework/core/client'
-import { api } from '../../../helpers/api.ts'
+import { api } from '../../lib/api.ts'
 import AdminLayout from '../../layouts/AdminLayout.tsx'
 import MarkdownEditor from '../../components/MarkdownEditor.tsx'
 import { excerpt, slugify } from '@basicbenframework/core/content'

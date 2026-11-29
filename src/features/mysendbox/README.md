@@ -15,8 +15,7 @@ A daily `GET /api/cron/tick` is enough (Vercel Hobby's one cron).
 
 Needs the members feature. It listens to members' hooks and imports nothing
 of it. Without a key it does nothing, and members sends as before. To remove
-it, delete this folder and its lines in `src/features.ts`,
-`src/client/features.ts` and `src/features.manifest.ts`.
+it, delete this folder, run `node scripts/generate-features.js`.
 
 ## Setting it up
 

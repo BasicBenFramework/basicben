@@ -30,13 +30,16 @@ export type Sluggable = 'posts' | 'pages' | 'users'
  * @param desired - a slug or the text to make one from; slugified either way
  * @param options.excludeId - the row being updated, so it does not collide with itself
  * @param options.fallback - used when `desired` slugifies to nothing at all
+ * @param options.db - the connection to check against; the app's own by
+ *   default. The importers pass theirs, so a dry run's transaction sees its
+ *   own inserts.
  */
 export async function uniqueSlug(
   table: Sluggable,
   desired: string,
-  options: { excludeId?: number; fallback?: string } = {}
+  options: { excludeId?: number; fallback?: string; db?: { get: (sql: string, params?: unknown[]) => unknown } } = {}
 ): Promise<string> {
-  const db = await getDb()
+  const db = options.db ?? (await getDb())
   const base = slugify(desired || '') || options.fallback || table.replace(/s$/, '')
 
   const sql = options.excludeId

@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 
 const REFERENCE = join(
   dirname(fileURLToPath(import.meta.url)),
-  '../src/client/pages/api-reference.ts'
+  '../src/client/pages/admin/api-reference.ts'
 )
 
 export const { SHAPES } = await import(REFERENCE)

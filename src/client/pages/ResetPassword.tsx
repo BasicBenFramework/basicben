@@ -1,9 +1,6 @@
 import { useState, FormEvent, ChangeEvent } from 'react'
 import { useAuth, useNavigate, useParams } from '@basicbenframework/core/client'
-import { useTheme } from '../components/ThemeContext.tsx'
-import { Input } from '../components/Input.tsx'
-import { Button } from '../components/Button.tsx'
-import { api } from '../../helpers/api.ts'
+import { api } from '../lib/api.ts'
 import { useToast } from '../contexts/ToastContext.tsx'
 import { useT } from '../i18n/index.ts'
 
@@ -27,7 +24,6 @@ export function ResetPassword() {
   const { setUser } = useAuth()
   const navigate = useNavigate()
   const params = useParams()
-  const { t: theme } = useTheme()
   const { t } = useT()
   const toast = useToast()
   const [password, setPassword] = useState('')
@@ -49,7 +45,7 @@ export function ResetPassword() {
         localStorage.setItem('token', data.token)
         setUser(data.user)
         toast.success(data.message)
-        navigate('/')
+        navigate('/admin')
         return
       }
 
@@ -63,16 +59,16 @@ export function ResetPassword() {
   }
 
   return (
-    <div className="max-w-xs mx-auto py-8">
-      <h1 className="text-2xl font-bold text-center mb-1">{t('Choose a new password')}</h1>
-      <p className={`text-sm ${theme.muted} text-center mb-6`}>{t('This signs you out on every other device')}</p>
-      <form onSubmit={handleSubmit} className="space-y-3 mt-4">
-        <Input type="password" placeholder={t('New password')} required minLength={8} autoComplete="new-password" value={password} onChange={(e: ChangeEvent<HTMLInputElement>) => setPassword(e.target.value)} />
-        <Input type="password" placeholder={t('Confirm new password')} required minLength={8} autoComplete="new-password" value={confirmation} onChange={(e: ChangeEvent<HTMLInputElement>) => setConfirmation(e.target.value)} />
-        <Button type="submit" disabled={loading} className="w-full">{loading ? '…' : t('Set password')}</Button>
+    <div>
+      <h1 className="admin-auth-title">{t('Choose a new password')}</h1>
+      <p className="admin-auth-lead">{t('This signs you out on every other device')}</p>
+      <form onSubmit={handleSubmit} className="admin-auth-form">
+        <input className="admin-input" type="password" placeholder={t('New password')} aria-label={t('New password')} required minLength={8} autoComplete="new-password" value={password} onChange={(e: ChangeEvent<HTMLInputElement>) => setPassword(e.target.value)} />
+        <input className="admin-input" type="password" placeholder={t('Confirm new password')} aria-label={t('Confirm new password')} required minLength={8} autoComplete="new-password" value={confirmation} onChange={(e: ChangeEvent<HTMLInputElement>) => setConfirmation(e.target.value)} />
+        <button type="submit" disabled={loading} className="admin-btn admin-btn-primary admin-btn-block">{loading ? '…' : t('Set password')}</button>
       </form>
-      <p className={`text-xs ${theme.muted} text-center mt-4`}>
-        <button onClick={() => navigate('/forgot-password')} className="underline hover:no-underline">{t('Need a new link?')}</button>
+      <p className="admin-auth-footer">
+        <button type="button" onClick={() => navigate('/forgot-password')} className="admin-text-btn">{t('Need a new link?')}</button>
       </p>
     </div>
   )

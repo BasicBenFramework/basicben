@@ -1,4 +1,3 @@
-import { clientIp } from '../../middleware/rate-limits.ts'
 import {
   normalizeAnalyticsPath,
   referrerDomain,
@@ -8,8 +7,8 @@ import {
   parseHitBody
 } from './helpers.ts'
 import { recordHit, summary, analyticsSettings, purgeOpportunistically } from './model.ts'
-import type { Request, Response } from '../../types/index.ts'
-import { configValue } from '../../helpers/config.ts'
+import { clientIp, configValue } from '../../host/sdk.ts'
+import type { Request, Response } from '../../host/sdk.ts'
 
 /** The ranges the admin offers. Anything else is refused, not clamped. */
 const RANGES = [7, 30, 90]

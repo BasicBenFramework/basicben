@@ -1,5 +1,5 @@
 import { getDb } from '@basicbenframework/core/db'
-import { insertRow } from '../helpers/insert-row.ts'
+import { insertRow } from './insert-row.ts'
 import { parseStoredTimestamp } from './visibility.ts'
 
 export interface PostRevision {

@@ -1,11 +1,12 @@
 import { getDb } from '@basicbenframework/core/db'
 import { Settings } from '../models/Settings.ts'
 import { livePost, livePage, parseStoredTimestamp } from '../models/visibility.ts'
-import { siteUrl } from '../helpers/site.ts'
-import { isGated, gatedFeedHtml, publicExcerpt } from '../helpers/gating.ts'
-import { excerpt as plainText } from '@basicbenframework/core/content'
+import { siteUrl } from '../site/site.ts'
+import { isGated, gatedFeedHtml, publicExcerpt } from '../services/gating.ts'
+import { excerpt as plainText, escapeHtml } from '@basicbenframework/core/content'
 import { ContentType } from '../models/ContentType.ts'
-import { entryPath } from '../helpers/content-paths.ts'
+import { postFilterWhere } from '../models/PublicContent.ts'
+import { entryPath } from '../models/content-paths.ts'
 import type { Request, Response } from '../types/index.ts'
 
 interface FeedPost {
@@ -34,46 +35,31 @@ interface FeedScope {
 /**
  * Narrow a feed to one category, tag or author.
  *
- * `?category=`, `?tag=` and `?author=` take a slug, the way WordPress's
- * `/category/x/feed/` and Ghost's `/tag/x/rss/` do. Query parameters rather
- * than path segments so one route serves every combination. An unknown slug
- * gives null — an empty feed would look like a working one.
+ * `?category=`, `?tag=` and `?author=` take a slug (or an id), the way
+ * WordPress's `/category/x/feed/` and Ghost's `/tag/x/rss/` do. Query
+ * parameters rather than path segments so one route serves every combination.
+ * The posts are selected by the content API's own filter builder
+ * (`postFilterWhere`), so a feed and `/api/v1/posts` with the same filter
+ * always agree. An unknown slug gives null — an empty feed would look like a
+ * working one.
  */
 async function scopeFrom(req: Request): Promise<FeedScope | null> {
   const db = await getDb()
   const query = req.query as Record<string, string | undefined>
-  const scope: FeedScope = { where: [], params: [], label: null, query: '' }
   const parts: string[] = []
+  let label: string | null = null
 
-  if (query.category) {
-    const category = await db.get('SELECT id, name FROM categories WHERE slug = ?', [query.category])
-    if (!category) return null
-    scope.where.push('(p.category_id = ? OR p.id IN (SELECT post_id FROM post_categories WHERE category_id = ?))')
-    scope.params.push(category.id, category.id)
-    scope.label = category.name
-    parts.push(`category=${encodeURIComponent(query.category)}`)
+  for (const [key, table] of [['category', 'categories'], ['tag', 'tags'], ['author', 'users']] as const) {
+    const value = query[key]
+    if (!value) continue
+    const found = await db.get(`SELECT name FROM ${table} WHERE slug = ? OR id = ?`, [value, Number(value) || -1])
+    if (!found) return null
+    label = found.name
+    parts.push(`${key}=${encodeURIComponent(value)}`)
   }
 
-  if (query.tag) {
-    const tag = await db.get('SELECT id, name FROM tags WHERE slug = ?', [query.tag])
-    if (!tag) return null
-    scope.where.push('p.id IN (SELECT post_id FROM post_tags WHERE tag_id = ?)')
-    scope.params.push(tag.id)
-    scope.label = tag.name
-    parts.push(`tag=${encodeURIComponent(query.tag)}`)
-  }
-
-  if (query.author) {
-    const author = await db.get('SELECT id, name FROM users WHERE slug = ?', [query.author])
-    if (!author) return null
-    scope.where.push('p.user_id = ?')
-    scope.params.push(author.id)
-    scope.label = author.name
-    parts.push(`author=${encodeURIComponent(query.author)}`)
-  }
-
-  scope.query = parts.length ? `?${parts.join('&')}` : ''
-  return scope
+  const { where, params } = postFilterWhere('p', { category: query.category, tag: query.tag, author: query.author })
+  return { where, params, label, query: parts.length ? `?${parts.join('&')}` : '' }
 }
 
 async function feedPosts(scope: FeedScope): Promise<FeedPost[]> {
@@ -96,7 +82,7 @@ async function feedPosts(scope: FeedScope): Promise<FeedPost[]> {
 
   // A feed is public — readers and aggregators fetch it with no session — so
   // a restricted post appears with its excerpt and a pointer, never its
-  // body. Done here, once, so neither format can forget. See helpers/gating.ts.
+  // body. Done here, once, so neither format can forget. See services/gating.ts.
   return rows.map(row => isGated(row.visibility)
     ? (() => {
         const excerpt = publicExcerpt(row.excerpt, plainText(row.content ?? '', Number.MAX_SAFE_INTEGER), row.visibility, null)
@@ -313,13 +299,9 @@ ${urls.join('\n')}
   }
 }
 
+/** XML text or attribute content. Core's HTML escaper: its five entities are XML's too (`'` as `&#39;`). */
 function escapeXml(text: string | null | undefined): string {
-  return String(text ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;')
+  return escapeHtml(String(text ?? ''))
 }
 
 /** A CDATA section that its content cannot close. */

@@ -2,7 +2,7 @@ interface LogoProps {
   className?: string
 }
 
-export function Logo({ className = "w-6 h-6" }: LogoProps) {
+export function Logo({ className }: LogoProps) {
   return (
     <svg
       viewBox="0 0 32 32"

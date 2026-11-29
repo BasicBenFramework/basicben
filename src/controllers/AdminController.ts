@@ -13,7 +13,8 @@
  * admin UI asks the server what to render, and the server is where listeners are.
  */
 
-import { hooks, HOOKS } from '@basicbenframework/core/hooks'
+import { hooks } from '@basicbenframework/core/hooks'
+import { CMS_HOOKS } from '../host/hooks.ts'
 import { can } from '@basicbenframework/core/auth/permissions'
 import { Post } from '../models/Post.ts'
 import { Page } from '../models/Page.ts'
@@ -59,7 +60,7 @@ const CORE_MENU = [
   // Where an author edits their own byline. It lives outside /admin because it
   // is the one screen every account has, admin area or not — but the people
   // writing posts are in here, so the way to it has to be too.
-  { path: '/profile', label: 'Profile', icon: '👤', section: 'Account' }
+  { path: '/admin/profile', label: 'Profile', icon: '👤', section: 'Account' }
 ]
 
 /**
@@ -96,7 +97,7 @@ export const AdminController = {
    */
   async menu(req: Request, res: Response) {
     const fallback = defaultMenu()
-    const items = await hooks.filter(HOOKS.ADMIN_MENU, [...fallback], { req })
+    const items = await hooks.filter(CMS_HOOKS.ADMIN_MENU, [...fallback], { req })
 
     // A listener that returns something that is not a list should not blank the
     // navigation — it should be ignored.
@@ -133,7 +134,7 @@ export const AdminController = {
       Media.getStats()
     ])
 
-    const data = await hooks.filter(HOOKS.ADMIN_DASHBOARD, {
+    const data = await hooks.filter(CMS_HOOKS.ADMIN_DASHBOARD, {
       stats: {
         posts: posts.length,
         pages: pages.length,
@@ -152,7 +153,7 @@ export const AdminController = {
    * anything it needs before the first screen renders.
    */
   async init(req: Request, res: Response) {
-    await hooks.fire(HOOKS.ADMIN_INIT, { userId: req.userId, req })
+    await hooks.fire(CMS_HOOKS.ADMIN_INIT, { userId: req.userId, req })
 
     res.json({ ok: true })
   }

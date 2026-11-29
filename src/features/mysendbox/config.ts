@@ -1,6 +1,6 @@
 /**
  * How the feature finds MySendbox: site settings for everything an admin may
- * choose, with the environment winning where it is set (helpers/config.ts).
+ * choose, with the environment winning where it is set (site/config.ts).
  *
  * - `MYSENDBOX_API_KEY`, or the API key setting (stored encrypted): a key with
  *   contacts and broadcasts scopes and no domain or mailbox limits. Without it
@@ -12,10 +12,9 @@
  *   `/api/webhooks/mysendbox`. Without it that endpoint answers 404.
  */
 
-import { Settings } from '../../models/Settings.ts'
-import { checks, type SettingDefinition } from '../../helpers/site-settings.ts'
-import { configValue } from '../../helpers/config.ts'
 import { createClient, type ClientOptions, type MySendboxClient } from './client.ts'
+import { Settings, checks, configValue } from '../../host/sdk.ts'
+import type { SettingDefinition } from '../../host/sdk.ts'
 
 export const SETTINGS: Record<string, SettingDefinition> = {
   // The audience (MySendbox list) this site's members are in. Made on first

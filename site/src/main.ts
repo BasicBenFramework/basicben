@@ -1,2 +1,2 @@
-// The admin and, unless DISABLE_PUBLIC_SITE is set, the built-in public pages.
+// The admin: the sign-in pages and everything under /admin.
 import '@basicbenframework/cms/admin'

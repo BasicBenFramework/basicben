@@ -221,7 +221,7 @@ export default function MarkdownEditor({
   }
 
   return (
-    <div className="markdown-editor">
+    <div>
       <div className="markdown-editor-bar">
         {MARKS.map((mark) => (
           <button

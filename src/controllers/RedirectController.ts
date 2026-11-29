@@ -1,6 +1,6 @@
 import { Redirect, validateRedirect } from '../models/Redirect.ts'
 import { paginationFrom, meta } from '../models/pagination.ts'
-import { normalizeRedirectSource } from '../helpers/content-paths.ts'
+import { normalizeRedirectSource } from '../models/content-paths.ts'
 import type { Request, Response } from '../types/index.ts'
 
 /**

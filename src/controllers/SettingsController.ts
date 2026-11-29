@@ -1,9 +1,9 @@
 import { Settings } from '../models/Settings.ts'
-import { validateSettings, isKnownSetting, isSecretDefinition } from '../helpers/site-settings.ts'
-import { siteUrl } from '../helpers/site.ts'
-import { describeConfig, lockedBy, refreshConfig, registrationOpen } from '../helpers/config.ts'
-import { encryptSecret } from '../helpers/secrets.ts'
-import { isSecretSetting } from '../helpers/export-data.ts'
+import { validateSettings, isKnownSetting, isSecretDefinition } from '../site/site-settings.ts'
+import { siteUrl } from '../site/site.ts'
+import { describeConfig, lockedBy, refreshConfig, registrationOpen } from '../site/config.ts'
+import { encryptSecret } from '../site/secrets.ts'
+import { isSecretSetting } from '../ops/export-data.ts'
 import type { Request, Response } from '../types/index.ts'
 import { registeredFeatures } from '../host/index.ts'
 
@@ -11,12 +11,12 @@ import { registeredFeatures } from '../host/index.ts'
  * Site settings.
  *
  * Every write goes through `validateSettings`, which knows each key the site
- * uses and what it accepts (see helpers/site-settings.ts). The routes require
+ * uses and what it accepts (see site/site-settings.ts). The routes require
  * `settings.manage`, which only the admin role holds — that matters most for
  * code injection, which is raw HTML the front end renders unsanitised.
  *
  * Some settings are configuration the environment can also set (storage, the
- * site URL, mail keys: see helpers/config.ts). Where the variable is set it
+ * site URL, mail keys: see site/config.ts). Where the variable is set it
  * wins, and a save leaves that setting alone. Secret settings are encrypted
  * before they are stored and are never sent back: reads report them as '' and
  * list which are set under `secrets`. A blank secret on save keeps the stored

@@ -1,12 +1,7 @@
 import { PasskeyController } from '../../controllers/PasskeyController.ts'
 import { auth } from '../../middleware/auth.ts'
 import { passkeySignInLimit } from '../../middleware/rate-limits.ts'
-
-interface Router {
-  get: (path: string, ...handlers: Function[]) => void
-  post: (path: string, ...handlers: Function[]) => void
-  delete: (path: string, ...handlers: Function[]) => void
-}
+import type { Router } from '../../host/index.ts'
 
 export default (router: Router) => {
   // Public: the second step of a login, so there is no session yet. It takes

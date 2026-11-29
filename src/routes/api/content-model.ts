@@ -1,17 +1,12 @@
-import { hooks, HOOKS } from '@basicbenframework/core/hooks'
+import { hooks } from '@basicbenframework/core/hooks'
+import { CMS_HOOKS } from '../../host/hooks.ts'
 import { requireCapability } from '@basicbenframework/core/auth/permissions'
 import { ContentTypeController } from '../../controllers/ContentTypeController.ts'
 import { TaxonomyController } from '../../controllers/TaxonomyController.ts'
 import { ContentType } from '../../models/ContentType.ts'
 import { auth } from '../../middleware/auth.ts'
 import { authOrToken } from '../../middleware/api-auth.ts'
-
-interface Router {
-  get: (path: string, ...handlers: Function[]) => void
-  post: (path: string, ...handlers: Function[]) => void
-  put: (path: string, ...handlers: Function[]) => void
-  delete: (path: string, ...handlers: Function[]) => void
-}
+import type { Router } from '../../host/index.ts'
 
 /**
  * Admin API for content types and custom taxonomies.
@@ -59,7 +54,7 @@ export default (router: Router) => {
  * A failure here — the table missing before migrations run, say — leaves the
  * menu as it was rather than blanking it.
  */
-hooks.on(HOOKS.ADMIN_MENU, async (items: Array<{ path: string; label: string; section?: string }>) => {
+hooks.on(CMS_HOOKS.ADMIN_MENU, async (items: Array<{ path: string; label: string; section?: string }>) => {
   try {
     const custom = (await ContentType.all()).filter((type) => !type.builtin)
     if (!Array.isArray(items) || custom.length === 0) return items

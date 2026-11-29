@@ -41,8 +41,8 @@ before(async () => {
   await (await createMigrator()).migrate()
   db = await (await import('@basicbenframework/core/db')).getDb()
 
-  access = await load('src/helpers/access.ts')
-  gating = await load('src/helpers/gating.ts')
+  access = await load('src/services/access.ts')
+  gating = await load('src/services/gating.ts')
   ;({ cacheable } = await load('src/middleware/cache.ts'))
   ;({ PublicContent } = await load('src/models/PublicContent.ts'))
   ;({ PostController } = await load('src/controllers/PostController.ts'))

@@ -4,7 +4,7 @@
 
 import { getDb } from '@basicbenframework/core/db'
 import { addCronTask } from './index.ts'
-import { publishDue } from '../helpers/publish-due.ts'
+import { publishDue } from '../services/publish-due.ts'
 
 addCronTask({
   name: 'publish-due',

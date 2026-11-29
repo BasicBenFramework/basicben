@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import MediaPicker from './MediaPicker.tsx'
 import { MediaItem, isImage, mediaUrl } from '../../hooks/useMediaLibrary.ts'
-import { api } from '../../../helpers/api.ts'
+import { api } from '../../lib/api.ts'
 import { useT } from '../../i18n/index.ts'
 
 /**

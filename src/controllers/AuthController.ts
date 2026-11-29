@@ -2,16 +2,17 @@ import { validate, rules } from '@basicbenframework/core/validation'
 import { hashPassword, verifyPassword } from '@basicbenframework/core/auth'
 import { ROLES, DEFAULT_ROLE } from '@basicbenframework/core/auth/permissions'
 import { User } from '../models/User.ts'
-import { hooks, HOOKS } from '@basicbenframework/core/hooks'
-import { sendVerificationEmail } from './EmailVerificationController.ts'
-import { issueChallenge } from './TwoFactorController.ts'
+import { hooks } from '@basicbenframework/core/hooks'
+import { CMS_HOOKS } from '../host/hooks.ts'
+import { sendVerificationEmail } from '../auth/email-verification.ts'
+import { issueChallenge } from '../auth/two-factor.ts'
 import { TwoFactor } from '../models/TwoFactor.ts'
 import { Credential } from '../models/Credential.ts'
 import { loginByAddress, loginByAccount } from '../middleware/rate-limits.ts'
-import { issueSessionToken, revokeSessions } from '../helpers/session.ts'
+import { issueSessionToken, revokeSessions } from '../auth/session.ts'
 import { getDb } from '@basicbenframework/core/db'
 import type { Request, Response } from '../types/index.ts'
-import { registrationOpen } from '../helpers/config.ts'
+import { registrationOpen } from '../site/config.ts'
 
 /**
  * A hash to check against when the address has no account.
@@ -117,7 +118,7 @@ export const AuthController = {
 
     const token = issueSessionToken({ id: user.id, role, email_verified: emailVerified, token_version: 0 })
 
-    await hooks.fire(HOOKS.AUTH_REGISTER, { user, role, verificationSent })
+    await hooks.fire(CMS_HOOKS.AUTH_REGISTER, { user, role, verificationSent })
 
     res.json({
       user: {
@@ -177,7 +178,7 @@ export const AuthController = {
 
     const token = issueSessionToken(user)
 
-    await hooks.fire(HOOKS.AUTH_LOGIN, { user, req })
+    await hooks.fire(CMS_HOOKS.AUTH_LOGIN, { user, req })
 
     res.json({
       user: {
@@ -202,7 +203,7 @@ export const AuthController = {
   async logout(req: Request, res: Response) {
     await revokeSessions(req.userId!)
 
-    await hooks.fire(HOOKS.AUTH_LOGOUT, { userId: req.userId, req })
+    await hooks.fire(CMS_HOOKS.AUTH_LOGOUT, { userId: req.userId, req })
 
     res.json({ message: 'Signed out.' })
   },

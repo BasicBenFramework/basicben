@@ -32,9 +32,9 @@
 
 import { getDb } from '@basicbenframework/core/db'
 import { hooks } from '@basicbenframework/core/hooks'
-import { Settings } from '../../models/Settings.ts'
 import { client, audienceId, setting } from './config.ts'
 import type { Result } from './client.ts'
+import { Settings, inBackground as runInBackground } from '../../host/sdk.ts'
 
 /** The members feature's names, spelled out: features don't import each other. Checked by mysendbox.test.js. */
 export const MEMBER_EVENTS = {
@@ -300,7 +300,7 @@ export function setBackgroundSync(on: boolean): void {
 /** Run a sync without the request waiting for it, and never let it throw. */
 export function inBackground(job: () => Promise<unknown>): void {
   if (!background) return
-  Promise.resolve().then(job).catch((err) => console.error('[mysendbox]', (err as Error)?.message ?? err))
+  runInBackground('mysendbox', job)
 }
 
 // --- The member event listeners ----------------------------------------------

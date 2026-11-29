@@ -66,7 +66,7 @@ describe('a post can have several categories', () => {
 
   test('categories and tags are fetched per page, not per post', () => {
     // The N+1 is invisible on a seeded database and painful on a real one.
-    const model = read('src/models/PublicContent.ts')
+    const model = read('src/models/public-shapes.ts')
 
     assert.match(model, /WHERE pc\.post_id IN \(\$\{placeholders\}\)/)
     assert.match(model, /WHERE pt\.post_id IN \(\$\{placeholders\}\)/)
@@ -74,7 +74,8 @@ describe('a post can have several categories', () => {
 })
 
 describe('the editor selection reaches the database', () => {
-  const controller = read('src/controllers/PostController.ts')
+  // The controller and the write rules it calls (services/posts.ts).
+  const controller = read('src/controllers/PostController.ts') + read('src/services/posts.ts')
 
   test('both create and update persist it', () => {
     // It was accepted and silently discarded by both.
@@ -117,12 +118,12 @@ describe('the editor selection reaches the database', () => {
   })
 })
 
-// The WordPress importer now maps its responses in src/cli/lib/wordpress-rest.mjs
+// The WordPress importer now maps its responses in src/cli/lib/wordpress-rest.ts
 // and writes through the writer every importer shares, so that is where these
 // rules live. tests/phase2-import-export.test.js checks them against a database.
 describe('the importer keeps the whole taxonomy', () => {
-  const mapping = read('src/cli/lib/wordpress-rest.mjs')
-  const writer = read('src/cli/lib/site-import.mjs')
+  const mapping = read('src/cli/lib/wordpress-rest.ts')
+  const writer = read('src/cli/lib/site-import.ts')
 
   test('every category is linked, not just the first', () => {
     assert.match(mapping, /categoryKeys\.push\(term\.slug\)/)

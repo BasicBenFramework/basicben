@@ -26,7 +26,7 @@ const read = (path) => readFileSync(join(ROOT, path), 'utf-8')
 
 const picker = read('src/client/components/admin/TermPicker.tsx')
 const editor = read('src/client/pages/admin/PostEditor.tsx')
-const layout = read('src/client/layouts/AdminLayout.tsx')
+const layout = read('src/client/layouts/AdminLayout.tsx') + read('src/client/admin.css')
 
 describe('the field searches', () => {
   test('typing filters the list', () => {

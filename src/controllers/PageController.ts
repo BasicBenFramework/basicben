@@ -1,12 +1,13 @@
 import { validate, rules } from '@basicbenframework/core/validation'
-import { hooks, HOOKS } from '@basicbenframework/core/hooks'
+import { hooks } from '@basicbenframework/core/hooks'
+import { CMS_HOOKS } from '../host/hooks.ts'
 import { Page } from '../models/Page.ts'
-import { seoFields, privateFlag } from '../helpers/seo-fields.ts'
-import { redirectIfSlugChanged, releasePath } from '../helpers/redirects.ts'
-import { pagePath } from '../helpers/content-paths.ts'
+import { seoFields, privateFlag } from '../services/seo-fields.ts'
+import { redirectIfSlugChanged, releasePath } from '../services/redirects.ts'
+import { pagePath } from '../models/content-paths.ts'
 import type { Request, Response } from '../types/index.ts'
 import { paginationFrom, meta } from '../models/pagination.ts'
-import { guardWrite } from '../helpers/write-hooks.ts'
+import { guardWrite } from '../services/write-hooks.ts'
 
 export const PageController = {
   async index(req: Request, res: Response) {
@@ -94,7 +95,7 @@ export const PageController = {
     const seo = seoFields(req.body)
     if ('errors' in seo) return res.json({ errors: seo.errors }, 422)
 
-    const creating = await guardWrite(HOOKS.PAGE_CREATING, {
+    const creating = await guardWrite(CMS_HOOKS.PAGE_CREATING, {
       ...seo.values,
       title,
       slug,
@@ -121,7 +122,7 @@ export const PageController = {
     // A redirect from this path would shadow the new page.
     if (page?.published) await releasePath(pagePath(page.slug))
 
-    await hooks.fire(HOOKS.PAGE_CREATED, { page, userId: req.userId })
+    await hooks.fire(CMS_HOOKS.PAGE_CREATED, { page, userId: req.userId })
 
     res.json({ page }, 201)
   },
@@ -180,7 +181,7 @@ export const PageController = {
     const seo = seoFields(req.body)
     if ('errors' in seo) return res.json({ errors: seo.errors }, 422)
 
-    const updating = await guardWrite(HOOKS.PAGE_UPDATING, {
+    const updating = await guardWrite(CMS_HOOKS.PAGE_UPDATING, {
       ...seo.values,
       title,
       slug,
@@ -206,7 +207,7 @@ export const PageController = {
     // A published page whose slug changed keeps its old URL working (a 301).
     await redirectIfSlugChanged('page', page, updated)
 
-    await hooks.fire(HOOKS.PAGE_UPDATED, { page: updated, previous: page, userId: req.userId })
+    await hooks.fire(CMS_HOOKS.PAGE_UPDATED, { page: updated, previous: page, userId: req.userId })
 
     res.json({ page: updated })
   },
@@ -219,13 +220,13 @@ export const PageController = {
 
     // A deleted page is exactly what a rebuild needs to know about, and until
     // page.deleted existed it was the one content change that notified nothing.
-    const intent = await guardWrite(HOOKS.PAGE_DELETING, { page, cancel: false }, { req }, { refused: 'Deletion rejected.' })
+    const intent = await guardWrite(CMS_HOOKS.PAGE_DELETING, { page, cancel: false }, { req }, { refused: 'Deletion rejected.' })
     if (!intent.ok) return res.json({ error: intent.error }, intent.status)
 
     await Page.delete(parseInt(req.params.id))
 
-    await hooks.fire(HOOKS.CONTENT_DELETE, { type: 'page', page, userId: req.userId })
-    await hooks.fire(HOOKS.PAGE_DELETED, { page, userId: req.userId })
+    await hooks.fire(CMS_HOOKS.CONTENT_DELETE, { type: 'page', page, userId: req.userId })
+    await hooks.fire(CMS_HOOKS.PAGE_DELETED, { page, userId: req.userId })
 
     res.json({ message: 'Page deleted' })
   },

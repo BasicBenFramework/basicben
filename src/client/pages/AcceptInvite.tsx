@@ -1,9 +1,6 @@
 import { useState, useEffect, FormEvent, ChangeEvent } from 'react'
 import { useAuth, useNavigate, useParams } from '@basicbenframework/core/client'
-import { useTheme } from '../components/ThemeContext.tsx'
-import { Input } from '../components/Input.tsx'
-import { Button } from '../components/Button.tsx'
-import { api } from '../../helpers/api.ts'
+import { api } from '../lib/api.ts'
 import { useToast } from '../contexts/ToastContext.tsx'
 import { useT } from '../i18n/index.ts'
 
@@ -30,7 +27,6 @@ export function AcceptInvite() {
   const { setUser } = useAuth()
   const navigate = useNavigate()
   const params = useParams()
-  const { t: theme } = useTheme()
   const { t } = useT()
 
   // The built-in roles by name, as the Users screen shows them; a role the
@@ -80,29 +76,31 @@ export function AcceptInvite() {
 
   if (invalid) {
     return (
-      <div className="max-w-xs mx-auto py-8 text-center">
-        <h1 className="text-2xl font-bold mb-1">{t('Invitation unavailable')}</h1>
-        <p className={`text-sm ${theme.muted} mb-6`}>{invalid} {t('Ask whoever invited you to send another.')}</p>
-        <button onClick={() => navigate('/login')} className="text-xs underline hover:no-underline">{t('Go to sign in')}</button>
+      <div>
+        <h1 className="admin-auth-title">{t('Invitation unavailable')}</h1>
+        <p className="admin-auth-lead">{invalid} {t('Ask whoever invited you to send another.')}</p>
+        <p className="admin-auth-footer">
+          <button type="button" onClick={() => navigate('/login')} className="admin-text-btn">{t('Go to sign in')}</button>
+        </p>
       </div>
     )
   }
 
   if (!info) {
-    return <div className={`max-w-xs mx-auto py-8 text-center text-sm ${theme.muted}`}>{t('Loading…')}</div>
+    return <div className="admin-loading">{t('Loading…')}</div>
   }
 
   return (
-    <div className="max-w-xs mx-auto py-8">
-      <h1 className="text-2xl font-bold text-center mb-1">{t('Join {site}', { site: info.siteName })}</h1>
-      <p className={`text-sm ${theme.muted} text-center mb-6`}>
+    <div>
+      <h1 className="admin-auth-title">{t('Join {site}', { site: info.siteName })}</h1>
+      <p className="admin-auth-lead">
         {t('You’ve been invited with the {role} role. Set up your account for {email}.', { role: ROLE_LABELS[info.role] ?? info.role, email: info.email })}
       </p>
-      <form onSubmit={handleSubmit} className="space-y-3 mt-4">
-        <Input type="email" value={info.email} disabled readOnly aria-label={t('Email')} />
-        <Input placeholder={t('Name')} required minLength={2} value={form.name} onChange={(e: ChangeEvent<HTMLInputElement>) => setForm({ ...form, name: e.target.value })} />
-        <Input type="password" placeholder={t('Password')} required minLength={8} autoComplete="new-password" value={form.password} onChange={(e: ChangeEvent<HTMLInputElement>) => setForm({ ...form, password: e.target.value })} />
-        <Button type="submit" disabled={loading} className="w-full">{loading ? '…' : t('Create account')}</Button>
+      <form onSubmit={handleSubmit} className="admin-auth-form">
+        <input className="admin-input" type="email" value={info.email} disabled readOnly aria-label={t('Email')} />
+        <input className="admin-input" placeholder={t('Name')} aria-label={t('Name')} required minLength={2} value={form.name} onChange={(e: ChangeEvent<HTMLInputElement>) => setForm({ ...form, name: e.target.value })} />
+        <input className="admin-input" type="password" placeholder={t('Password')} aria-label={t('Password')} required minLength={8} autoComplete="new-password" value={form.password} onChange={(e: ChangeEvent<HTMLInputElement>) => setForm({ ...form, password: e.target.value })} />
+        <button type="submit" disabled={loading} className="admin-btn admin-btn-primary admin-btn-block">{loading ? '…' : t('Create account')}</button>
       </form>
     </div>
   )

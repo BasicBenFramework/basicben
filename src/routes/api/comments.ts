@@ -2,13 +2,7 @@ import { CommentController } from '../../controllers/CommentController.ts'
 import { auth, optionalAuth } from '../../middleware/auth.ts'
 import { commentLimit, unsubscribeLimit } from '../../middleware/rate-limits.ts'
 import { requireCapability } from '@basicbenframework/core/auth/permissions'
-
-interface Router {
-  get: (path: string, ...handlers: Function[]) => void
-  post: (path: string, ...handlers: Function[]) => void
-  put: (path: string, ...handlers: Function[]) => void
-  delete: (path: string, ...handlers: Function[]) => void
-}
+import type { Router } from '../../host/index.ts'
 
 export default (router: Router) => {
   // Public routes - get comments for a post

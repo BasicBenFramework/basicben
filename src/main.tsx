@@ -1,5 +1,6 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
+import './client/admin.css'
 import './client/styles.css'
 import { registerAdminFeatures } from './client/host/index.ts'
 import adminFeatures from './client/features.ts'

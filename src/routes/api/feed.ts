@@ -1,8 +1,5 @@
 import { FeedController } from '../../controllers/FeedController.ts'
-
-interface Router {
-  get: (path: string, ...handlers: Function[]) => void
-}
+import type { Router } from '../../host/index.ts'
 
 export default (router: Router) => {
   // RSS, JSON Feed and the sitemap describe *this* app's public site. With

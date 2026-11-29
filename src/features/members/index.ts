@@ -1,8 +1,7 @@
 /**
  * Members, members-only posts and newsletters, as a feature.
  *
- * Remove this folder and its lines in src/features.ts, src/client/features.ts
- * and src/features.manifest.ts, and the core runs without it. Its tables
+ * Delete this folder and run `node scripts/generate-features.js`, and the core runs without it. Its tables
  * (migrations 033–035) and the `visibility` and `send_newsletter` columns stay,
  * and core keeps withholding any post saved as `members` or `paid`: with no
  * access policy, nothing but `public` is readable. How it all works:
@@ -10,16 +9,16 @@
  */
 
 import './request.ts'
-import { HOOKS } from '@basicbenframework/core/hooks'
-import type { Feature } from '../../host/index.ts'
-import type { Request } from '../../types/index.ts'
 import { MEMBER_SETTINGS } from './settings.ts'
 import { memberRoutes } from './routes.ts'
 import { memberFromRequest } from './middleware.ts'
 import { Member, type MemberRow } from './Member.ts'
-import { queueNewsletterFor, processNewsletterQueue, kickNewsletterQueue, newsletterRefusal } from './newsletter.ts'
+import { queueNewsletterFor, processNewsletterQueue, newsletterRefusal } from './newsletter.ts'
+import { kickNewsletterQueue } from './newsletter-endpoints.ts'
 import { pruneMagicLinks, normalizeEmail } from './session.ts'
 import { NEWSLETTER_HOOKS } from './events.ts'
+import { CMS_HOOKS } from '../../host/sdk.ts'
+import type { Feature, Request } from '../../host/sdk.ts'
 
 /** The levels this feature offers. `paid` is enforced as `members` until paid tiers exist (migration 034). */
 export const MEMBER_LEVELS = ['members', 'paid']
@@ -27,7 +26,8 @@ export const MEMBER_LEVELS = ['members', 'paid']
 /**
  * The editor's newsletter checkbox, saved through core's own save.
  *
- * Core does not know the field; it reaches the post through the
+ * Core does not know the field: the column is registered with
+ * `host.content.postColumns`, and the value reaches the post through the
  * `post.creating` / `post.updating` filters, which run inside core's save, so
  * a post that has never been saved can ask for a send in the same request
  * that creates it. Asking is an editor's call (`newsletterRefusal`); anyone
@@ -91,8 +91,12 @@ const members: Feature = {
     })
 
     host.hooks.on(NEWSLETTER_HOOKS.SUBSCRIPTION, applySubscription, { name: 'members:subscription' })
-    host.hooks.on(HOOKS.POST_CREATING, withNewsletterRequest, { name: 'members:newsletter-request' })
-    host.hooks.on(HOOKS.POST_UPDATING, withNewsletterRequest, { name: 'members:newsletter-request' })
+
+    // The checkbox's column (migration 034). Core's Post writes it only
+    // because this registers it, and only with what the filter below decided.
+    host.content.postColumns(['send_newsletter'])
+    host.hooks.on(CMS_HOOKS.POST_CREATING, withNewsletterRequest, { name: 'members:newsletter-request' })
+    host.hooks.on(CMS_HOOKS.POST_UPDATING, withNewsletterRequest, { name: 'members:newsletter-request' })
 
     // Email a post to members when it goes live, if its author asked. Both
     // events, because a post can go live through either: created already
@@ -101,7 +105,7 @@ const members: Feature = {
     // listener only *queues*; `queueNewsletterFor` checks the post is live,
     // asked for a send and has none yet, so firing it on every save is
     // harmless.
-    for (const event of [HOOKS.POST_CREATED, HOOKS.POST_UPDATED]) {
+    for (const event of [CMS_HOOKS.POST_CREATED, CMS_HOOKS.POST_UPDATED]) {
       host.hooks.on(
         event,
         async (payload: { post?: { id?: number } }) => {

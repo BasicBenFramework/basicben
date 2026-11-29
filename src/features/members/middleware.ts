@@ -25,7 +25,7 @@
 
 import { readMemberSession, MEMBER_HEADER } from './session.ts'
 import { Member, type MemberRow } from './Member.ts'
-import type { Request, Response } from '../../types/index.ts'
+import type { Request, Response } from '../../host/sdk.ts'
 
 type Next = () => void
 

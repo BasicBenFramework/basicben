@@ -16,7 +16,7 @@
  * 4. `processNewsletterQueue(limit)` sends up to `limit` queued mails and
  *    returns. It is called from an interval on a long-running server, from
  *    `GET /api/cron/newsletters` for a platform scheduler, and opportunistically
- *    from the admin. Each call picks up where the last stopped, which is what
+ *    from the admin (newsletter-endpoints.ts). Each call picks up where the last stopped, which is what
  *    makes this work on a serverless host with a ten-second function budget.
  *
  * ## Never twice
@@ -31,22 +31,14 @@
  * non-delivery and is retried up to MAX_ATTEMPTS.
  */
 
-import { timingSafeEqual } from 'node:crypto'
 import { getDb } from '@basicbenframework/core/db'
-import { sendMail, getMailer, extractAddress } from '@basicbenframework/core/mail'
-// The site's mail/ first, then the CMS's.
-import { renderMail } from '../../helpers/mail-templates.ts'
-import { sanitizeHtml, stripTags } from '@basicbenframework/core/content'
-import { absoluteUrl } from '@basicbenframework/core/storage'
+import { sendMail } from '@basicbenframework/core/mail'
 import { can } from '@basicbenframework/core/auth/permissions'
-import { livePost } from '../../models/visibility.ts'
-import { Settings } from '../../models/Settings.ts'
-import { siteUrl } from '../../helpers/site.ts'
-import { issueMemberUnsubscribeToken, pruneMagicLinks } from './session.ts'
 import { NEWSLETTER_HOOKS } from './events.ts'
 import { hooks } from '@basicbenframework/core/hooks'
-import { guardWrite } from '../../helpers/write-hooks.ts'
-import type { Request, Response } from '../../types/index.ts'
+import { buildNewsletterMessage, type PostForMail } from './newsletter-message.ts'
+import { livePost, guardWrite } from '../../host/sdk.ts'
+import type { Request } from '../../host/sdk.ts'
 
 /** Tries per recipient before a provider error is final. */
 export const MAX_ATTEMPTS = 3
@@ -56,8 +48,6 @@ export const STALE_CLAIM_MS = 15 * 60 * 1000
 
 /** Mails per processor call when none is given. */
 export const DEFAULT_BATCH = 50
-
-const appUrl = () => (process.env.APP_URL || 'http://localhost:3000').replace(/\/+$/, '')
 
 type Send = (message: Record<string, unknown>) => Promise<unknown>
 
@@ -277,118 +267,6 @@ async function refreshCounts(sendId: number): Promise<void> {
   )
 }
 
-interface PostForMail {
-  id: number
-  title: string
-  slug: string | null
-  excerpt: string | null
-  content_html: string | null
-}
-
-/**
- * Make every link and image in a post's HTML absolute.
- *
- * A mail client has no page to resolve `/uploads/x.png` or `/blog/other`
- * against. Images resolve against APP_URL — where local storage serves them —
- * and links against the public site, the same split the content API uses.
- * Only root-relative values are touched; `//host` and absolute URLs are left
- * alone, and anything else the sanitizer already refused.
- */
-export function absolutize(html: string, site = siteUrl(), app = appUrl()): string {
-  return html.replace(/(\s(href|src)=")(\/(?!\/)[^"]*)"/gi, (_match, prefix: string, attr: string, path: string) => {
-    const base = attr.toLowerCase() === 'src' ? app : site
-    return `${prefix}${base ? absoluteUrl(path, base) : path}"`
-  })
-}
-
-/** The public URL of a post, as the feeds build it. */
-export function postUrl(post: { id: number; slug: string | null }): string {
-  return `${siteUrl()}/blog/${post.slug || post.id}`
-}
-
-/** For text placed inside the unsubscribe paragraph, which is inserted unescaped. */
-function escapeAttribute(value: string): string {
-  return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
-}
-
-/** A display name that cannot break out of a From header. */
-function cleanName(value: string): string {
-  return value.replace(/[\r\n"<>\\]/g, '').trim().slice(0, 100)
-}
-
-/**
- * The message for one recipient.
- *
- * The body is sanitized again here even though `content_html` is already a
- * sanitized render: it is about to be delivered outside the site, to mail
- * clients with their own idea of what is safe, and a listener on
- * `content.save` may have put something in the column the sanitizer would
- * not. Sanitizing twice costs microseconds; trusting a cache is how a stored
- * value becomes a mail-borne one.
- */
-export async function buildNewsletterMessage(
-  post: PostForMail,
-  recipient: { email: string; memberId: number | null },
-  { unsubscribe = true }: { unsubscribe?: boolean } = {}
-): Promise<Record<string, unknown>> {
-  const [siteName, senderName, replyTo, footer] = await Promise.all([
-    Settings.getSiteName(),
-    Settings.get('newsletter_sender_name'),
-    Settings.get('newsletter_reply_to'),
-    Settings.get('newsletter_footer')
-  ])
-
-  const contentHtml = absolutize(sanitizeHtml(post.content_html ?? ''))
-
-  // A test send goes to someone who is not a member; their link names nobody
-  // and the unsubscribe page says so rather than unsubscribing a stranger.
-  const unsubscribeUrl = `${appUrl()}/api/v1/members/unsubscribe?token=${encodeURIComponent(
-    issueMemberUnsubscribeToken(recipient.memberId ?? 0)
-  )}`
-
-  const { from } = await getMailer()
-  const name = cleanName(senderName || siteName)
-  const address = from ? extractAddress(from) : ''
-
-  // Without the site's own link when a provider sends it: the provider adds
-  // its unsubscribe footer and header, and a second link that only the CMS
-  // understands would unsubscribe someone from the wrong list.
-  const escaped = escapeAttribute(unsubscribeUrl)
-  const unsubscribeHtml = unsubscribe
-    ? `<p style="margin: 0; font-size: 13px; color: #666; line-height: 1.5;">You are receiving this because you subscribed to ${escapeAttribute(siteName)}. <a href="${escaped}" style="color: #666;">Unsubscribe</a> — no account needed.</p>`
-    : ''
-  const unsubscribeText = unsubscribe
-    ? `You are receiving this because you subscribed to ${siteName}.\nUnsubscribe, no account needed:\n${unsubscribeUrl}`
-    : ''
-
-  return {
-    to: recipient.email,
-    ...(address && name ? { from: `"${name}" <${address}>` } : {}),
-    ...(replyTo ? { replyTo } : {}),
-    subject: post.title,
-    // RFC 8058 one-click: the mail client's own unsubscribe button POSTs to
-    // the same link, so a reader never has to find it in the body — and
-    // Gmail and Yahoo require it of bulk senders.
-    headers: unsubscribe
-      ? {
-          'List-Unsubscribe': `<${unsubscribeUrl}>`,
-          'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-          Precedence: 'bulk'
-        }
-      : { Precedence: 'bulk' },
-    ...renderMail('newsletter', {
-      title: post.title,
-      siteName,
-      postUrl: postUrl(post),
-      contentHtml,
-      contentText: stripTags(contentHtml),
-      footer: footer || '',
-      unsubscribeHtml,
-      unsubscribeText
-    })
-  }
-}
-
 /**
  * Send up to `limit` queued newsletter mails. Resumable; see the file header.
  *
@@ -533,54 +411,4 @@ export async function sendTestNewsletter(postId: number, to: string, send: Send 
   const message = await buildNewsletterMessage(post, { email: to, memberId: null })
   await send({ ...message, subject: `[Test] ${post.title}` })
   return true
-}
-
-/**
- * Run a job without the request waiting for it, and never let it throw.
- *
- * As comment-mail's `inBackground`: on a serverless host the function may be
- * frozen before it finishes, which costs nothing here — the queue resumes.
- */
-function inBackground(job: () => Promise<unknown>): void {
-  Promise.resolve().then(job).catch(err => console.error('[newsletter]', (err as Error)?.message ?? err))
-}
-
-let lastRun = 0
-
-/** Kick a small batch at most once a minute, without delaying the request. */
-export function kickNewsletterQueue(limit = 10): void {
-  if (Date.now() - lastRun < 60_000) return
-  lastRun = Date.now()
-  inBackground(() => processNewsletterQueue(limit))
-}
-
-/** Middleware form of `kickNewsletterQueue`, for routes with traffic. */
-export function newslettersOpportunistically(_req: Request, _res: Response, next: () => void) {
-  kickNewsletterQueue()
-  next()
-}
-
-/**
- * `GET /api/cron/newsletters`, for a platform scheduler.
- *
- * The same rule as `/api/cron/publish-due`: `Authorization: Bearer
- * $CRON_SECRET`, and with no secret configured the endpoint does not exist.
- * `?limit=` sizes the batch (default 100, at most 500) so a host with a short
- * function timeout can ask for less.
- */
-export async function newslettersCronEndpoint(req: Request, res: Response) {
-  const secret = process.env.CRON_SECRET
-  const given = String(req.headers.authorization ?? '')
-  const expected = `Bearer ${secret}`
-
-  if (!secret || given.length !== expected.length || !timingSafeEqual(Buffer.from(given), Buffer.from(expected))) {
-    return res.json({ error: 'Not found' }, 404)
-  }
-
-  lastRun = Date.now()
-  const limit = Math.min(500, Math.max(1, Number(req.query?.limit) || 100))
-  const outcome = await processNewsletterQueue(limit)
-  // Housekeeping that needs a tick and has no other: spent magic links.
-  await pruneMagicLinks().catch(() => {})
-  res.json(outcome)
 }

@@ -23,8 +23,8 @@ import {
   postPath,
   pagePath,
   categoryPath
-} from '../src/helpers/content-paths.ts'
-import { validateSettings, isTimeZone, canonicalLocale, SETTINGS } from '../src/helpers/site-settings.ts'
+} from '../src/models/content-paths.ts'
+import { validateSettings, isTimeZone, canonicalLocale, SETTINGS } from '../src/site/site-settings.ts'
 import { buildPublicTree, validateMenuItem, validateReorder } from '../src/models/Menu.ts'
 import { Redirect, resolveChains, validateRedirect } from '../src/models/Redirect.ts'
 import * as redirectsMigration from '../db/migrations/029_create_redirects.js'
@@ -169,11 +169,11 @@ describe('site settings', () => {
 
   test('the site URL is a setting that SITE_URL overrides', () => {
     // The URL in use is reported whichever source it comes from, and the
-    // environment variable, when set, locks the setting (helpers/config.ts).
+    // environment variable, when set, locks the setting (site/config.ts).
     assert.match(read('src/controllers/SettingsController.ts'), /site_url: siteUrl\(req\)/)
-    assert.match(read('src/helpers/site-settings.ts'), /\bsite_url: \{ group: 'general', check: httpUrlOrBlank \}/)
-    assert.match(read('src/helpers/config.ts'), /env: 'SITE_URL', setting: 'site_url'/)
-    assert.match(read('src/helpers/site.ts'), /configValue\('SITE_URL'\) \|\| process\.env\.APP_URL/)
+    assert.match(read('src/site/site-settings.ts'), /\bsite_url: \{ group: 'general', check: httpUrlOrBlank \}/)
+    assert.match(read('src/site/config.ts'), /env: 'SITE_URL', setting: 'site_url'/)
+    assert.match(read('src/site/site.ts'), /configValue\('SITE_URL'\) \|\| process\.env\.APP_URL/)
   })
 })
 
@@ -344,7 +344,7 @@ describe('redirects', () => {
   })
 
   test('only published content earns a redirect, and a failure never fails the save', () => {
-    const helper = read('src/helpers/redirects.ts')
+    const helper = read('src/services/redirects.ts')
     assert.match(helper, /if \(!before\.published \|\| before\.deleted_at\) return/)
     assert.match(helper, /try \{\s*await Redirect\.recordSlugChange[\s\S]*?catch/)
   })

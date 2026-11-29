@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { api } from '../../../helpers/api.ts'
+import { api } from '../../lib/api.ts'
 import AdminLayout from '../../layouts/AdminLayout.tsx'
 import { useT, slots } from '../../i18n/index.ts'
 import type { ConfigStatus } from '../../components/admin/ConfigField.tsx'

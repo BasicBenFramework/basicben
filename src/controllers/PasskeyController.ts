@@ -1,5 +1,4 @@
-import { verifyPassword } from '@basicbenframework/core/auth'
-import { issueToken, redeemToken, TOKEN_KINDS } from '@basicbenframework/core/auth/tokens'
+import { redeemToken, TOKEN_KINDS } from '@basicbenframework/core/auth/tokens'
 import {
   generateRegistrationOptions,
   generateAuthenticationOptions,
@@ -9,67 +8,12 @@ import {
 import { User } from '../models/User.ts'
 import { Credential } from '../models/Credential.ts'
 import type { Request, Response } from '../types/index.ts'
-import { siteName } from '../helpers/config.ts'
-import { sessionFor } from '../helpers/session.ts'
+import { confirmPassword } from '../auth/confirm-password.ts'
+import {
+  CHALLENGE_TTL, rpId, rpName, allowedOrigins, issuePasskeyChallenge, redeemPasskeyChallenge
+} from '../auth/passkeys.ts'
+import { sessionFor } from '../auth/session.ts'
 import { PasskeyChallenge } from '../models/PasskeyChallenge.ts'
-
-const CHALLENGE_TTL = 5 * 60 * 1000
-
-/**
- * The relying party is the domain, not the origin.
- *
- * Passkeys are bound to it: a credential enrolled on example.com does not work
- * on app.example.com unless rpId was set to the parent. Changing this
- * invalidates every enrolled passkey, so decide it before anyone enrols.
- */
-const rpId = () => process.env.WEBAUTHN_RP_ID || new URL(appUrl()).hostname
-const rpName = () => siteName()
-const appUrl = () => process.env.APP_URL || 'http://localhost:3000'
-
-/** Origins a response may claim. */
-const allowedOrigins = () =>
-  (process.env.WEBAUTHN_ORIGINS || appUrl()).split(',').map((o) => o.trim()).filter(Boolean)
-
-/**
- * Store a challenge server-side.
- *
- * This cannot be stateless. A challenge the client chooses is not a challenge —
- * the server must have issued it, and it must be usable once.
- */
-async function issueChallenge(userId: number, challenge: string) {
-  const { token } = await issueToken(userId, TOKEN_KINDS.WEBAUTHN_CHALLENGE, {
-    ttl: CHALLENGE_TTL,
-    metadata: { challenge }
-  })
-  return token
-}
-
-async function redeemChallenge(handle: string) {
-  const redeemed = await redeemToken(handle, TOKEN_KINDS.WEBAUTHN_CHALLENGE)
-  if (!redeemed) return null
-
-  return {
-    userId: redeemed.userId,
-    challenge: (redeemed.metadata as { challenge?: string } | null)?.challenge
-  }
-}
-
-async function confirmPassword(req: Request, res: Response) {
-  const { password } = req.body as { password?: string }
-  const user = await User.find(req.userId as number)
-
-  if (!user) {
-    res.json({ error: 'User not found' }, 404)
-    return null
-  }
-
-  if (!password || !(await verifyPassword(password, user.password))) {
-    res.json({ error: 'Your current password is required.' }, 403)
-    return null
-  }
-
-  return user
-}
 
 export const PasskeyController = {
   /** Enrolled passkeys, for the account settings screen. */
@@ -109,7 +53,7 @@ export const PasskeyController = {
       excludeCredentials: existing.map((c) => ({ type: 'public-key', id: c.credential_id }))
     })
 
-    const handle = await issueChallenge(user.id, challenge)
+    const handle = await issuePasskeyChallenge(user.id, challenge)
 
     return res.json({ options, challengeHandle: handle })
   },
@@ -129,7 +73,7 @@ export const PasskeyController = {
       return res.json({ error: 'No credential was supplied.' }, 400)
     }
 
-    const redeemed = await redeemChallenge(challengeHandle as string)
+    const redeemed = await redeemPasskeyChallenge(challengeHandle as string)
     // A redeemed token with no challenge in its metadata is as unusable as no
     // token at all — verifying against undefined would accept anything.
     if (!redeemed || redeemed.userId !== req.userId || !redeemed.challenge) {
@@ -192,7 +136,7 @@ export const PasskeyController = {
 
     // A fresh handle carrying both the webauthn challenge and the user, since
     // the login challenge has now been consumed.
-    const handle = await issueChallenge(redeemed.userId, challenge)
+    const handle = await issuePasskeyChallenge(redeemed.userId, challenge)
 
     return res.json({ options, challengeHandle: handle })
   },
@@ -267,50 +211,5 @@ export const PasskeyController = {
     }
 
     return res.json({ removed: true })
-  }
-}
-
-/**
- * Verify a passkey assertion as a second factor.
- *
- * Exported for TwoFactorController, which owns the verify endpoint — passkeys
- * are one method behind it rather than a separate login flow.
- */
-export async function verifyPasskeyAssertion({
-  challengeHandle,
-  response
-}: {
-  challengeHandle?: string
-  response?: Record<string, unknown>
-}) {
-  const redeemed = await redeemChallenge(challengeHandle as string)
-  if (!redeemed?.challenge) return { ok: false as const, error: 'That sign-in attempt has expired.' }
-
-  const presentedId = (response as { id?: string })?.id
-  const credential = presentedId ? await Credential.findByCredentialId(presentedId) : undefined
-
-  // The credential has to belong to the account that started this sign-in.
-  if (!credential || credential.user_id !== redeemed.userId) {
-    return { ok: false as const, error: 'That passkey is not enrolled for this account.' }
-  }
-
-  try {
-    const result = verifyAuthentication({
-      response,
-      credential: {
-        credentialId: credential.credential_id,
-        publicKey: credential.public_key,
-        signCount: credential.sign_count
-      },
-      expectedChallenge: redeemed.challenge,
-      expectedOrigin: allowedOrigins(),
-      expectedRpId: rpId()
-    })
-
-    await Credential.recordUse(credential.id, result.signCount)
-
-    return { ok: true as const, userId: credential.user_id }
-  } catch (err) {
-    return { ok: false as const, error: (err as Error).message }
   }
 }

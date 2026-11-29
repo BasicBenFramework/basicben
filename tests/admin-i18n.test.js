@@ -30,7 +30,6 @@ const read = (path) => readFileSync(join(ROOT, path), 'utf-8')
 
 /**
  * The files that make up the admin, and the sign-in pages in front of it.
- * Public pages and the framework docs pages are not admin.
  */
 export function adminFiles() {
   const dirs = ['src/client/pages/admin', 'src/client/components/admin']
@@ -51,7 +50,12 @@ export function adminFiles() {
     }
   }
 
-  return files.filter((file) => existsSync(join(ROOT, file)))
+  // The content API's reference is developer documentation about code — field
+  // names, headers, config — kept in English like the generated tables it
+  // renders (api-reference.ts). Translating half of it would help nobody.
+  const untranslated = new Set(['src/client/pages/admin/ApiReference.tsx', 'src/client/pages/admin/api-reference.ts'])
+
+  return files.filter((file) => existsSync(join(ROOT, file)) && !untranslated.has(file))
 }
 
 /** The feature folders in the tree, enabled or not. */

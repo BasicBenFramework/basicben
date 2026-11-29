@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { api } from '../../helpers/api.ts'
+import { api } from '../../client/lib/api.ts'
 import AdminLayout from '../../client/layouts/AdminLayout.tsx'
 import { Pagination, type PageMeta } from '../../client/components/admin/Pagination.tsx'
 import { useT, currentLocale, slots } from '../../client/i18n/index.ts'

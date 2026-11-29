@@ -5,16 +5,21 @@
  *   import { cms } from '@basicbenframework/cms/vite'
  *   export default defineConfig({ plugins: [cms()] })
  *
- * A preset, not a code generator: React and Tailwind, the build-time
- * constants the admin reads, the dev proxy, and the two rules that keep one
- * copy of core and of the CMS in the server. Anything the site sets in its own
- * vite.config.ts wins over these.
+ * A preset, not a code generator: the build-time constants the admin reads,
+ * the dev proxy, and the two rules that keep one copy of core and of the CMS
+ * in the server. Anything the site sets in its own vite.config.ts wins over
+ * these.
+ *
+ * No React plugin. The admin is JSX already compiled by tsc into lib/, and a
+ * site's own entry (site/src/main.ts) has no components, so @vitejs/plugin-react
+ * had nothing to transform: a site's production build is byte-identical with
+ * and without it, and an installed admin sits in node_modules, which Fast
+ * Refresh skips. A site that writes its own components can add it in its
+ * vite.config.ts.
  */
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import react from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
 import type { Plugin, PluginOption } from 'vite'
 import { enabledFeatureNames } from './host/enabled.ts'
 
@@ -93,5 +98,5 @@ function preset(): Plugin {
 }
 
 export function cms(): PluginOption[] {
-  return [react(), tailwindcss(), preset()]
+  return [preset()]
 }

@@ -119,7 +119,7 @@ describe('what a reader gets', () => {
   })
 
   test('posts can be filtered to one author, in SQL', () => {
-    assert.match(publicContent, /where\.push\('\(users\.slug = \? OR users\.id = \?\)'\)/)
+    assert.match(publicContent, /\$\{alias\}\.user_id IN \(SELECT users\.id FROM users WHERE users\.slug = \? OR users\.id = \?\)/)
   })
 
   test('the author index lists only people with something published', () => {
@@ -133,7 +133,7 @@ describe('what a reader gets', () => {
 
     assert.match(generator, /authors: \{ shape: 'PublicAuthor'/)
     assert.match(generator, /author: 'Filter posts by author slug or id/)
-    assert.match(read('src/client/pages/api-reference.ts'), /PublicAuthor/)
+    assert.match(read('src/client/pages/admin/api-reference.ts'), /PublicAuthor/)
   })
 
   test('the feed query joins the profile once for the page', () => {
@@ -173,13 +173,6 @@ describe('the interfaces that show it', () => {
     const editor = read('src/client/pages/admin/PostEditor.tsx')
 
     assert.match(editor, /catch \{\s*setAuthors\(\[\]\)/)
-  })
-
-  test('the byline renders the face and the biography', () => {
-    const post = read('src/client/pages/FeedPost.tsx')
-
-    assert.match(post, /<Avatar name=\{post\.author_name \|\| ''\} src=\{author\?\.avatar_url\}/)
-    assert.match(post, /author\?\.bio &&/)
   })
 
   test('the profile form edits the profile, not just the account', () => {

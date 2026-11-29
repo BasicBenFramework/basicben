@@ -51,7 +51,9 @@ npm run migrate:rollback # Undo the last batch
 
 SQLite by default, with no configuration. Postgres and Turso are selected from
 the environment rather than named in config — a `postgres://` `DATABASE_URL`
-picks Postgres, a `TURSO_URL` picks Turso.
+picks Postgres, a `TURSO_URL` picks Turso. A Postgres site also runs
+`npm install pg`: core lists the driver as an optional peer, so SQLite and Turso
+sites don't install it.
 
 Each migration runs in a transaction together with the row recording that it
 ran, so a failure leaves the schema untouched rather than half-applied. Two
@@ -65,9 +67,11 @@ migrations shipped here: Postgres refuses `CREATE INDEX CONCURRENTLY` and
 with a scoped `bb_` token or served anonymously if you turn on public reads.
 Posts filter by `?category=`, `?tag=` and `?author=`, each taking a slug or an
 id, so an author archive is one request. The
-response shapes are documented at `/docs/headless` in the running app, and that
-page is **generated** from the interfaces in `src/models/PublicContent.ts` — so
-the field list cannot drift from the code. Re-run it after changing a shape:
+response shapes are documented in the admin at `/admin/api-reference` (the
+sidebar's **API reference**), and that page's tables are **generated** from the
+interfaces in `src/models/PublicContent.ts` into
+`src/client/pages/admin/api-reference.ts` — so the field list cannot drift from
+the code. Re-run it after changing a shape:
 
 ```bash
 node scripts/generate-api-reference.js
@@ -90,7 +94,7 @@ site becomes a handful of requests.
 
 Every account is an author profile: a display name, a biography, a link, an
 avatar, and a slug that addresses them at `?author=`. People edit their own at
-`/profile`; the avatar goes through the same upload the media library uses, so
+`/admin/profile` (their name in the admin's header); the avatar goes through the same upload the media library uses, so
 it is an ordinary media row.
 
 A post is attributed to whoever wrote it. Reassigning one to somebody else needs
@@ -148,6 +152,24 @@ Categories are many-to-many here, so a post keeps every one it had; the first
 is recorded as its primary category, which is what a breadcrumb or a canonical
 URL names.
 
+## The admin
+
+Everything the browser app has is the admin: the sign-in pages (`/login`,
+`/register`, password reset, invitations) and the screens under `/admin`.
+There are no public pages in it. A public site is the theme feature's, which
+renders on the server — `/` included, when it is on — or your own front end
+on the headless API. Without the theme, `/` is the dashboard behind sign-in.
+The old demo app's paths redirect: `/posts…` to `/admin/posts…`, `/profile`
+to `/admin/profile`, `/docs/headless` to `/admin/api-reference`.
+
+It is styled by plain CSS, `src/client/admin.css`: one set of colour tokens
+with light and dark values, the admin's own `admin-*` classes, and a small
+reset. Vite bundles it from the import in `src/main.tsx`; `build:lib` copies
+every `.css` under `src/` into `lib/` beside the compiled modules. There is no
+Tailwind, so a site that wants it for its own pages adds it itself. The
+appearance switch (system, light, dark) is shared by the admin and the sign-in
+pages and kept in the browser.
+
 ## Deploying
 
 `npm start` runs this on any persistent host with nothing to configure.
@@ -197,7 +219,7 @@ src/                        the package, compiled to lib/
 ├── controllers/            business logic
 ├── middleware/             scopes, caching, rate limits
 ├── cli/                    the basicben-cms commands
-└── client/                 admin UI and docs pages
+└── client/                 the admin UI, sign-in pages and admin.css
 db/migrations/              schema, applied in order, shipped with the package
 mail/                       mail templates, shipped with the package
 site/                       the template create copies, and the dev workspace

@@ -1,0 +1,1409 @@
+/*
+  The admin's stylesheet: the shell, its screens, and the sign-in pages.
+
+  Plain CSS, bundled by Vite through the import in src/main.tsx. It was a
+  template string in AdminLayout.tsx injected with <style>, which kept it out
+  of the browser cache and inside the JavaScript bundle. Tailwind used to
+  provide the reset below and the classes on the sign-in pages; neither is
+  used any more, so neither is a dependency.
+*/
+
+/*
+  A small reset, so elements start from nothing rather than from each
+  browser's defaults. Everything the admin was drawn against, which was
+  Tailwind's preflight until the CMS stopped using it.
+
+  In a layer, because unlayered rules beat layered ones whatever their
+  specificity: a plain `p` here can never outrank `.admin-page-description`.
+*/
+@layer base {
+  *,
+  ::before,
+  ::after,
+  ::backdrop,
+  ::file-selector-button {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid;
+  }
+
+  html {
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+    tab-size: 4;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+      "Helvetica Neue", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  hr { height: 0; color: inherit; border-top-width: 1px; }
+  h1, h2, h3, h4, h5, h6 { font-size: inherit; font-weight: inherit; }
+  a { color: inherit; text-decoration: inherit; }
+  b, strong { font-weight: bolder; }
+  code, kbd, samp, pre {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+      "Liberation Mono", monospace;
+    font-size: 1em;
+  }
+  small { font-size: 80%; }
+  table { text-indent: 0; border-color: inherit; border-collapse: collapse; }
+  ol, ul, menu { list-style: none; }
+
+  img, svg, video, canvas, audio, iframe, embed, object {
+    display: block;
+    vertical-align: middle;
+  }
+  img, video { max-width: 100%; height: auto; }
+
+  button, input, select, optgroup, textarea, ::file-selector-button {
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    border-radius: 0;
+    background-color: transparent;
+    opacity: 1;
+  }
+  button,
+  input:where([type="button"], [type="reset"], [type="submit"]),
+  ::file-selector-button { appearance: button; }
+  ::placeholder { opacity: 1; color: color-mix(in oklab, currentcolor 50%, transparent); }
+  textarea { resize: vertical; }
+  ::-webkit-search-decoration { -webkit-appearance: none; }
+  [hidden]:where(:not([hidden="until-found"])) { display: none !important; }
+}
+
+/*
+  The page behind the app (site/index.html). The admin and sign-in screens
+  paint their own background over the whole viewport; this is what shows
+  before they render and when a page is overscrolled.
+*/
+body { background: #f7f6f2; color: #1d1c1a; }
+
+@media (prefers-color-scheme: dark) {
+  body { background: #1c1c1b; color: #ecebe6; }
+}
+
+/*
+  One token set, themed three ways, shared by the admin (`.admin-layout`) and
+  the sign-in pages (`.admin-auth`).
+
+  The bare class carries the light palette. The media query redefines the
+  tokens for anyone whose system asks for dark *unless* they have explicitly
+  chosen light, and the attribute selector wins in both directions — which is
+  what makes the toggle work rather than merely agreeing with the OS.
+*/
+.admin-layout,
+.admin-auth {
+  --bg: #f7f6f2;
+  --sidebar: #efeee9;
+  --surface: #ffffff;
+  --surface-hover: #ecebe5;
+  --surface-active: #e3e2db;
+  --border: #e4e2da;
+  --border-strong: #cfccc2;
+  --card-border: #e9e7e0;
+  --fg: #1d1c1a;
+  --fg-muted: #6b6961;
+  --fg-subtle: #9a978d;
+  --accent: #1d1c1a;
+  --accent-fg: #ffffff;
+  --link: #2b6fd6;
+  --focus: #2b6fd6;
+  --danger: #d4483f;
+  --danger-fg: #ffffff;
+  --success: #1f7a44;
+  --warning: #946200;
+  --info: #2b6fd6;
+  --tint-success: #e5f2e8;
+  --tint-warning: #fbf2dc;
+  --tint-info: #e6eefb;
+  --tint-danger: #fbe8e6;
+  --radius: 8px;
+  --radius-lg: 16px;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Charter,
+    "Bitstream Charter", Georgia, serif;
+  --sidebar-w: 248px;
+  --sidebar-w-closed: 60px;
+
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.admin-layout { display: flex; }
+
+@media (prefers-color-scheme: dark) {
+  .admin-layout:not([data-theme="light"]),
+  .admin-auth:not([data-theme="light"]) {
+    --bg: #1c1c1b;
+    --sidebar: #191918;
+    --surface: #252524;
+    --surface-hover: #2c2c2a;
+    --surface-active: #343432;
+    --border: #30302e;
+    --border-strong: #42423f;
+    --card-border: transparent;
+    --fg: #ecebe6;
+    --fg-muted: #a5a39b;
+    --fg-subtle: #75736c;
+    --accent: #f4f3ee;
+    --accent-fg: #1c1c1b;
+    --link: #6aa5ff;
+    --focus: #4b8ef5;
+    --danger: #f0645c;
+    --danger-fg: #1c1c1b;
+    --success: #5fcf86;
+    --warning: #f0b44c;
+    --info: #6aa5ff;
+    --tint-success: #1e3326;
+    --tint-warning: #3a2f1a;
+    --tint-info: #1c2c45;
+    --tint-danger: #3d2120;
+  }
+}
+
+.admin-layout[data-theme="dark"],
+.admin-auth[data-theme="dark"] {
+  --bg: #1c1c1b;
+  --sidebar: #191918;
+  --surface: #252524;
+  --surface-hover: #2c2c2a;
+  --surface-active: #343432;
+  --border: #30302e;
+  --border-strong: #42423f;
+  --card-border: transparent;
+  --fg: #ecebe6;
+  --fg-muted: #a5a39b;
+  --fg-subtle: #75736c;
+  --accent: #f4f3ee;
+  --accent-fg: #1c1c1b;
+  --link: #6aa5ff;
+  --focus: #4b8ef5;
+  --danger: #f0645c;
+  --danger-fg: #1c1c1b;
+  --success: #5fcf86;
+  --warning: #f0b44c;
+  --info: #6aa5ff;
+  --tint-success: #1e3326;
+  --tint-warning: #3a2f1a;
+  --tint-info: #1c2c45;
+  --tint-danger: #3d2120;
+}
+
+
+/* --- Sidebar ----------------------------------------------------------- */
+
+.admin-sidebar {
+  width: var(--sidebar-w);
+  background: var(--sidebar);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 100vh;
+  z-index: 100;
+  transition: width 0.15s ease;
+}
+
+.admin-sidebar.closed { width: var(--sidebar-w-closed); }
+
+.admin-sidebar-header {
+  display: flex;
+  align-items: center;
+  height: 64px;
+  padding: 0 14px;
+}
+
+.admin-logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  color: var(--fg);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  padding: 6px;
+  border-radius: var(--radius);
+}
+
+.admin-logo:hover { background: var(--surface-hover); }
+
+.admin-logo-mark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 7px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.admin-logo-image {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 7px;
+  object-fit: contain;
+}
+
+.admin-logo-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-nav {
+  flex: 1;
+  padding: 4px 12px 12px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.admin-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+/* A heading over each group. Small, muted and lettered wide, so it reads as
+   a label for what follows rather than as another thing to click. */
+.admin-nav-section {
+  padding: 14px 10px 4px;
+  color: var(--fg-subtle);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+/* Collapsed to the icon rail, the word has nowhere to go — so the heading
+   becomes the divider it was already acting as. Both the toggle and the
+   narrow-screen breakpoint land here, so the rail is never left with a
+   wrapped word in it. */
+.admin-sidebar.closed .admin-nav-section-label { display: none; }
+.admin-sidebar.closed .admin-nav-section {
+  height: 0;
+  padding: 0;
+  margin: 9px 6px 8px;
+  border-top: 1px solid var(--border);
+}
+
+.admin-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  color: var(--fg-muted);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 450;
+  white-space: nowrap;
+  border: none;
+  background: none;
+  width: 100%;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.12s, color 0.12s;
+}
+
+.admin-nav-item:hover { background: var(--surface-hover); color: var(--fg); }
+.admin-nav-item.active { background: var(--surface-active); color: var(--fg); font-weight: 550; }
+
+.admin-nav-icon {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.admin-nav-icon-fallback {
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.admin-sidebar-footer {
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+/* --- Main -------------------------------------------------------------- */
+
+.admin-main {
+  flex: 1;
+  margin-left: var(--sidebar-w);
+  min-width: 0;
+  transition: margin-left 0.15s ease;
+}
+
+.admin-main.expanded { margin-left: var(--sidebar-w-closed); }
+
+.admin-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 56px;
+  padding: 0 40px;
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  backdrop-filter: blur(8px);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+/* The page's name, in the content rather than the bar: a serif at display
+   size, with an optional line under it and the page's main action beside. */
+.admin-page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 4px 0 28px;
+}
+
+.admin-page-title {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+.admin-page-description {
+  margin: 6px 0 0;
+  color: var(--fg-muted);
+  font-size: 15px;
+}
+
+.admin-page-actions { display: flex; gap: 8px; flex-shrink: 0; }
+
+.admin-header-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.admin-user { color: var(--fg-muted); font-size: 13px; }
+
+.admin-appearance {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.admin-appearance-option {
+  width: 24px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: none;
+  background: none;
+  border-radius: 5px;
+  color: var(--fg-subtle);
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.admin-appearance-option:hover { color: var(--fg); background: var(--surface-hover); }
+.admin-appearance-option.active { color: var(--fg); background: var(--surface-active); }
+
+.admin-content { padding: 8px 40px 48px; max-width: 1320px; }
+
+/* --- Cards ------------------------------------------------------------- */
+
+/* Filled rather than outlined: on the dark palette the border is
+   transparent and the step in surface colour is the edge. */
+.admin-card {
+  background: var(--surface);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  padding: 22px 24px;
+  margin-bottom: 24px;
+}
+
+.admin-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.admin-card-title {
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+/* Pages that use a bare title rather than a header row get the same gap the
+   header would have given them, instead of the title sitting on top of the
+   first field. */
+.admin-card > .admin-card-title { margin-bottom: 16px; }
+
+.admin-stat-card {
+  background: var(--surface);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  padding: 20px 24px 22px;
+}
+
+/* The name above the number, then an optional line under it. */
+.admin-stat-label {
+  color: var(--fg);
+  font-size: 15px;
+  margin: 0 0 14px;
+}
+
+.admin-stat-value {
+  font-size: 30px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-stat-note {
+  color: var(--fg-muted);
+  font-size: 13.5px;
+  margin: 6px 0 0;
+}
+
+/* A heading between groups of cards, like "Spend breakdown". */
+.admin-section-title {
+  font-size: 17px;
+  font-weight: 500;
+  margin: 8px 0 14px;
+}
+
+/* A link that is the way into more, in a card's header. Coloured, unlike
+   links in tables, because it is the one action the card offers. */
+.admin-link {
+  color: var(--link);
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+/* Rows of a short list inside a card: a title, a line under it, and
+   something on the right. */
+.admin-list { list-style: none; margin: 0 -24px -22px; padding: 0; }
+.admin-list-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--border);
+}
+.admin-list-main { flex: 1; min-width: 0; }
+.admin-list-title {
+  display: block;
+  color: var(--fg);
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin-list-sub { display: block; color: var(--fg-muted); font-size: 13.5px; }
+.admin-list-end { display: flex; align-items: center; gap: 12px; flex-shrink: 0; color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+
+/* A bar for a share of something: a stat against its limit. */
+.admin-meter {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-active);
+  overflow: hidden;
+}
+.admin-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--link);
+}
+
+/* --- Grid -------------------------------------------------------------- */
+
+/* A grid is a section like a card is, so it carries the same space beneath
+   it: without this the stats row sat flush against whatever followed, while
+   the gap below a card was 20px. The rhythm down the page is now one number.
+
+   Cards *inside* a grid are spaced by the gap, so their own margin would add
+   a second, uneven one. Only direct children are reset — a column of stacked
+   cards, which is what the editor's sidebar is, still needs its margins. */
+.admin-grid { display: grid; gap: 20px; margin-bottom: 24px; }
+.admin-grid > .admin-card { margin-bottom: 0; }
+.admin-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.admin-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.admin-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+/* A column of buttons or fields inside a card. The title above it already
+   leaves 16px, so this adds nothing of its own at the top. */
+.admin-stack { display: flex; flex-direction: column; gap: 8px; }
+
+@media (max-width: 900px) {
+  .admin-grid-2, .admin-grid-3, .admin-grid-4 { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* --- Buttons ----------------------------------------------------------- */
+
+.admin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.12s, border-color 0.12s, opacity 0.12s;
+}
+
+.admin-btn:hover { background: var(--surface-hover); }
+.admin-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.admin-btn:disabled { opacity: 0.5; cursor: default; }
+.admin-btn:disabled:hover { background: var(--surface); }
+
+.admin-btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+
+.admin-btn-primary:hover { background: var(--accent); opacity: 0.85; }
+.admin-btn-primary:disabled:hover { background: var(--accent); }
+
+.admin-btn-secondary { background: var(--surface); color: var(--fg); }
+
+/* The permalink, under the title where you write it rather than in an SEO
+   panel further down the page. Quieter than the title in every way — smaller,
+   muted, monospaced — because it is derived from it and mostly read, not
+   typed. */
+.admin-slug {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--fg-muted);
+  font-size: 12.5px;
+}
+
+.admin-slug-input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  transition: border-color 0.12s;
+}
+
+.admin-slug-input::placeholder { color: var(--fg-subtle); }
+.admin-slug-input:focus { outline: none; border-color: var(--border-strong); }
+.admin-slug-note { white-space: nowrap; }
+
+/* Who the post is filed under, when there is nobody else to file it under.
+   A menu of one is a control that cannot be used. */
+.admin-author {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+}
+
+.admin-author-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  object-fit: cover;
+}
+
+/* A checkbox list that scrolls rather than pushing the rest of the sidebar
+   off the screen. A site with eighty categories is normal. */
+.admin-term-list {
+  max-height: 12rem;
+  overflow-y: auto;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.admin-term-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.1875rem 0;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.admin-term-option input { cursor: pointer; }
+.admin-term-option:hover { color: var(--accent); }
+
+/* Searching a taxonomy and adding to it are the same field, so it is a
+   full-width input above the list rather than half of a row shared with a
+   button. The appearance is reset because WebKit styles type=search itself
+   otherwise, ignoring the height and padding every other admin input has. */
+.admin-term-search {
+  appearance: none;
+  margin-bottom: 0.5rem;
+}
+
+.admin-term-search::-webkit-search-cancel-button { cursor: pointer; }
+
+.admin-term-empty {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: 0.875rem;
+}
+
+.admin-term-add {
+  margin-top: 0.625rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.admin-term-add:hover { text-decoration: underline; }
+
+/* While the term is being created. Nothing to underline yet. */
+.admin-term-add:disabled { opacity: 0.45; cursor: default; }
+.admin-term-add:disabled:hover { text-decoration: none; }
+
+/* What is actually on the post, each removable — so the selection is visible
+   without opening anything, and without scrolling a list to find the four
+   boxes that happen to be ticked.
+
+   Above the control rather than below it: the answer comes first, the way to
+   change it second. */
+.admin-term-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-bottom: 0.625rem;
+}
+
+.admin-term-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.1875rem 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 0.8125rem;
+}
+
+.admin-term-chip button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--fg-muted);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.admin-term-chip button:hover { color: var(--danger); }
+
+/* --- Markdown editor -------------------------------------------------------
+   Every colour here was a hardcoded hex in the component's inline styles: a
+   #f9fafb toolbar, #d1d5db borders, a #ffffff preview. Inline styles cannot
+   answer to a theme, so the editor stayed lit while the rest of the admin
+   went dark. These are the same variables everything else uses. */
+
+.markdown-editor-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+  padding: 0.375rem;
+  border: 1px solid var(--border);
+  border-bottom: none;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--surface);
+}
+
+.markdown-editor-mark {
+  min-width: 2rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--fg);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.markdown-editor-mark:hover:not(:disabled) { background: var(--surface-hover); }
+.markdown-editor-mark:disabled { opacity: 0.4; cursor: default; }
+
+.markdown-editor-tabs { margin-left: auto; display: flex; gap: 0.25rem; }
+
+.markdown-editor-tab {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: 0.875rem;
+  text-transform: capitalize;
+  cursor: pointer;
+}
+
+.markdown-editor-tab.active {
+  background: var(--bg);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.markdown-editor-input {
+  border-radius: 0 0 var(--radius) var(--radius);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.markdown-editor-hint {
+  margin: 0.375rem 0 0;
+  color: var(--fg-subtle);
+  font-size: 0.8125rem;
+}
+
+.markdown-editor-error { color: var(--danger); }
+.markdown-editor-empty { color: var(--fg-subtle); }
+
+/* The preview had no typography at all — rendered HTML fell back to browser
+   defaults inside a page that resets them, so headings, lists and code came
+   out flat and cramped. It is a preview; it has to look like prose. */
+.markdown-editor-preview {
+  padding: 1rem 1.125rem;
+  border: 1px solid var(--border);
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  overflow-wrap: break-word;
+  line-height: 1.7;
+}
+
+.markdown-editor-preview > :first-child { margin-top: 0; }
+.markdown-editor-preview > :last-child { margin-bottom: 0; }
+
+.markdown-editor-preview h1,
+.markdown-editor-preview h2,
+.markdown-editor-preview h3,
+.markdown-editor-preview h4 {
+  margin: 1.6em 0 0.6em;
+  line-height: 1.25;
+  font-weight: 650;
+  color: var(--fg);
+}
+
+.markdown-editor-preview h1 { font-size: 1.75rem; }
+.markdown-editor-preview h2 { font-size: 1.4rem; }
+.markdown-editor-preview h3 { font-size: 1.15rem; }
+.markdown-editor-preview h4 { font-size: 1rem; }
+
+.markdown-editor-preview p { margin: 0 0 1em; }
+
+.markdown-editor-preview ul,
+.markdown-editor-preview ol { margin: 0 0 1em; padding-left: 1.5rem; }
+.markdown-editor-preview li { margin: 0.25em 0; }
+.markdown-editor-preview li > ul,
+.markdown-editor-preview li > ol { margin: 0.25em 0; }
+
+.markdown-editor-preview a { color: var(--accent); text-decoration: underline; }
+
+.markdown-editor-preview blockquote {
+  margin: 0 0 1em;
+  padding: 0.25rem 0 0.25rem 1rem;
+  border-left: 3px solid var(--border-strong);
+  color: var(--fg-muted);
+}
+
+.markdown-editor-preview code {
+  padding: 0.15em 0.35em;
+  border-radius: 0.25rem;
+  background: var(--surface);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.875em;
+}
+
+.markdown-editor-preview pre {
+  margin: 0 0 1em;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  /* Long lines scroll inside the block rather than widening the editor. */
+  overflow-x: auto;
+}
+
+.markdown-editor-preview pre code {
+  padding: 0;
+  background: none;
+  font-size: 0.8125rem;
+}
+
+.markdown-editor-preview img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+}
+
+.markdown-editor-preview hr {
+  margin: 1.75em 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
+.markdown-editor-preview table {
+  width: 100%;
+  margin: 0 0 1em;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.markdown-editor-preview th,
+.markdown-editor-preview td {
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--border);
+  text-align: left;
+}
+
+.markdown-editor-preview th { background: var(--surface); font-weight: 600; }
+
+/* Pager for the admin tables. Sits under the table, quiet by default: the
+   controls only matter when there is more than one page, and the component
+   renders nothing at all in that case. */
+.admin-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.admin-pagination-summary {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--fg-muted);
+}
+
+.admin-pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.admin-pagination-position {
+  font-size: 0.8125rem;
+  color: var(--fg-muted);
+  /* Keeps Previous and Next from shuffling sideways as the digits change. */
+  min-width: 9ch;
+  text-align: center;
+}
+
+.admin-pagination .admin-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.admin-btn-danger {
+  background: transparent;
+  border-color: var(--border-strong);
+  color: var(--danger);
+}
+
+.admin-btn-danger:hover { background: var(--tint-danger); border-color: var(--danger); }
+
+/* --- Forms ------------------------------------------------------------- */
+
+.admin-form-group { margin-bottom: 16px; }
+
+.admin-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--fg-muted);
+}
+
+.admin-input,
+.admin-select,
+.admin-textarea {
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.4;
+  transition: border-color 0.12s, box-shadow 0.12s;
+}
+
+.admin-input::placeholder,
+.admin-textarea::placeholder { color: var(--fg-subtle); }
+
+.admin-input:focus,
+.admin-select:focus,
+.admin-textarea:focus {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 18%, transparent);
+}
+
+.admin-textarea { min-height: 120px; resize: vertical; }
+
+.admin-select {
+  appearance: none;
+  padding-right: 28px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 15px) 14px, calc(100% - 11px) 14px;
+  background-size: 4px 4px, 4px 4px;
+  background-repeat: no-repeat;
+}
+
+/* --- Table ------------------------------------------------------------- */
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.admin-table th {
+  text-align: left;
+  padding: 8px 12px;
+  color: var(--fg-muted);
+  font-weight: 450;
+  font-size: 13px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.admin-table td {
+  padding: 13px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.admin-table tr:last-child td { border-bottom: none; }
+.admin-table tbody tr:hover { background: var(--surface-hover); }
+
+/* --- Badges ------------------------------------------------------------ */
+
+.admin-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 500;
+  background: var(--surface-active);
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+
+.admin-badge-success { background: var(--tint-success); color: var(--success); }
+.admin-badge-warning { background: var(--tint-warning); color: var(--warning); }
+.admin-badge-info    { background: var(--tint-info);    color: var(--info); }
+.admin-badge-danger  { background: var(--tint-danger);  color: var(--danger); }
+
+/* --- States ------------------------------------------------------------ */
+
+/* Used by every page and previously undefined, so a loading screen was
+   unstyled black text in the corner. */
+.admin-loading,
+.admin-empty {
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--fg-muted);
+  font-size: 13.5px;
+}
+
+/* Plain links inherit; anything wearing a button class keeps the colour that
+   class gave it. Without the exclusion this rule outranks .admin-btn-primary
+   and paints black text onto the black button. */
+.admin-layout a:not([class*="admin-btn"]) { color: inherit; text-decoration: none; }
+
+/* Links in the content area carry no colour of their own — one accent in a
+   neutral interface reads as noise once every table row has one — so the
+   underline on hover is what marks them as links. */
+.admin-content a:not([class*="admin-btn"]):hover { text-decoration: underline; }
+
+/* After the two rules above, which would otherwise take its colour. */
+.admin-layout a.admin-link { color: var(--link); text-decoration: underline; }
+
+@media (max-width: 700px) {
+  .admin-sidebar { width: var(--sidebar-w-closed); }
+  .admin-sidebar .admin-nav-label,
+  .admin-sidebar .admin-nav-section-label,
+  .admin-sidebar .admin-logo-text { display: none; }
+  .admin-sidebar .admin-nav-section {
+    height: 0;
+    padding: 0;
+    margin: 9px 6px 8px;
+    border-top: 1px solid var(--border);
+  }
+  .admin-main { margin-left: var(--sidebar-w-closed); }
+  .admin-content { padding: 4px 16px 32px; }
+  .admin-header { padding: 0 16px; }
+  .admin-page-head { flex-direction: column; }
+  .admin-page-title { font-size: 26px; }
+}
+
+/* --- Small shared pieces ---------------------------------------------- */
+
+.admin-muted { color: var(--fg-muted); }
+.admin-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.admin-small { font-size: 12.5px; }
+
+/* A line under a field or a heading saying what it is for. */
+.admin-hint { margin: 6px 0 0; color: var(--fg-muted); font-size: 12.5px; }
+
+/* Body copy inside a card: muted, and spaced from whatever follows it. */
+.admin-text { margin: 0 0 12px; color: var(--fg-muted); font-size: 14px; }
+.admin-text:last-child { margin-bottom: 0; }
+
+/* A card's title with a line under it, before the card's rows. */
+.admin-card-intro { margin-bottom: 8px; }
+.admin-card-intro .admin-card-title { margin-bottom: 0; }
+
+/* Disabled fields say so. */
+.admin-input:disabled,
+.admin-select:disabled,
+.admin-textarea:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* A label and its control, or a title and its buttons, on one line. */
+.admin-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-actions { display: flex; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
+
+/* A column of fields. Wider gaps than .admin-stack, for forms. */
+.admin-form-stack { display: flex; flex-direction: column; gap: 12px; }
+
+/* A box inside a card for a step in progress: a confirmation, a code to scan. */
+.admin-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.admin-panel > .admin-input { align-self: stretch; }
+
+/* One setting per row: what it is on the left, its buttons on the right. */
+.admin-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.admin-setting-title { font-weight: 500; }
+.admin-setting-sub { color: var(--fg-muted); font-size: 12.5px; }
+
+.admin-btn-ghost { background: transparent; border-color: transparent; color: var(--fg-muted); }
+.admin-btn-ghost:hover { color: var(--fg); }
+.admin-btn-block { width: 100%; }
+
+/* A button that reads as a link: "Forgot password?", "Back to sign in". */
+.admin-text-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+  cursor: pointer;
+  text-underline-offset: 3px;
+}
+.admin-text-btn:hover { color: var(--fg); text-decoration: underline; }
+.admin-text-btn-strong { color: var(--fg); font-weight: 500; }
+
+/* A secret to copy by hand: one click selects it, and it wraps anywhere. */
+.admin-secret {
+  display: block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13.5px;
+  word-break: break-all;
+  user-select: all;
+}
+
+/* One-time codes: spaced so the digits can be read back. */
+.admin-input.admin-input-code {
+  text-align: center;
+  letter-spacing: 0.3em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.admin-input.admin-input-code-lg { font-size: 18px; min-height: 44px; }
+
+.admin-codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13.5px;
+  user-select: all;
+}
+
+/* Scanners expect dark on white, so the QR code ignores the theme. */
+.admin-qr { width: 176px; height: 176px; border-radius: 6px; background: #ffffff; }
+
+/* "or", between two ways of doing the same thing. */
+.admin-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0;
+  color: var(--fg-subtle);
+  font-size: 12px;
+}
+.admin-divider::before,
+.admin-divider::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
+
+/* An author's face, or their initial. */
+.admin-avatar {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  object-fit: cover;
+}
+.admin-avatar-initial {
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 16px;
+  font-weight: 500;
+}
+.admin-avatar-row { display: flex; align-items: center; gap: 12px; }
+
+/* A page that is one column of forms, like Profile. */
+.admin-narrow { max-width: 640px; }
+
+/* Code to copy, with an optional caption above it. */
+.admin-pre-title { margin: 16px 0 6px; color: var(--fg-muted); font-size: 12.5px; font-weight: 500; }
+.admin-pre {
+  margin: 0 0 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-x: auto;
+}
+
+.admin-bullets { margin: 0 0 12px; padding-left: 20px; list-style: disc; color: var(--fg-muted); }
+.admin-bullets li { margin: 4px 0; }
+
+/* Wide tables scroll inside themselves rather than widening the page. */
+.admin-scroll-x { overflow-x: auto; margin-bottom: 12px; }
+.admin-table-top td { vertical-align: top; }
+.admin-nowrap { white-space: nowrap; }
+
+/* --- Toasts ------------------------------------------------------------ */
+
+/* Outside the admin's token scope (they sit over every screen, sign-in
+   included), so the colours are their own: white on a saturated fill reads
+   on both themes. */
+.admin-toasts {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 24rem;
+}
+
+.admin-toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  color: #ffffff;
+  font-size: 14px;
+  box-shadow: 0 10px 24px -6px rgb(0 0 0 / 0.3);
+  animation: admin-toast-in 0.3s ease-out;
+}
+.admin-toast-success { background: #1f7a44; }
+.admin-toast-error { background: #c8413a; }
+.admin-toast-info { background: #2b6fd6; }
+.admin-toast-message { flex: 1; margin: 0; font-weight: 500; }
+.admin-toast-icon { width: 20px; height: 20px; flex-shrink: 0; }
+.admin-toast-close {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  opacity: 0.7;
+  cursor: pointer;
+}
+.admin-toast-close:hover { opacity: 1; }
+.admin-toast-close svg { width: 16px; height: 16px; }
+
+@keyframes admin-toast-in {
+  from { transform: translateX(100%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+/* --- Sign-in pages ----------------------------------------------------- */
+
+/* One card on a dotted backdrop, under the site's logo and name. The glow is
+   the accent (Settings → Site Identity) when there is one, which arrives as
+   --accent from accentVars(). */
+.admin-auth {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 60% 45% at 50% 0%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 70%),
+    radial-gradient(ellipse 45% 40% at 100% 100%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 70%),
+    radial-gradient(color-mix(in srgb, var(--fg) 14%, transparent) 1.2px, transparent 1.4px);
+  background-size: 100% 100%, 100% 100%, 22px 22px;
+}
+
+/* The dots fade out towards the edges rather than stopping at them. */
+.admin-auth::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 55%, var(--bg) 100%);
+}
+
+.admin-auth-header { position: relative; display: flex; justify-content: flex-end; padding: 16px; }
+
+.admin-auth-main {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px 64px;
+}
+
+.admin-auth-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.admin-auth-mark { width: 48px; height: 48px; object-fit: contain; }
+.admin-auth-name { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+
+.admin-auth-tagline {
+  max-width: 24rem;
+  margin: -12px 0 24px;
+  color: var(--fg-muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.admin-auth-card {
+  width: 100%;
+  max-width: 24rem;
+  padding: 32px 28px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 24px 48px -16px rgb(0 0 0 / 0.18);
+}
+
+.admin-auth-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.admin-auth-lead { margin: 6px 0 0; color: var(--fg-muted); font-size: 14px; text-align: center; }
+.admin-auth-form { display: flex; flex-direction: column; gap: 16px; margin-top: 24px; }
+.admin-auth-form .admin-form-group { margin-bottom: 0; }
+.admin-auth .admin-input { min-height: 40px; font-size: 14px; }
+.admin-auth .admin-btn { height: 40px; }
+.admin-auth-note { margin: 16px 0 0; color: var(--fg-muted); font-size: 13px; text-align: center; }
+
+.admin-auth-footer {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  color: var(--fg-muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.admin-icon-sm { width: 16px; height: 16px; flex-shrink: 0; }

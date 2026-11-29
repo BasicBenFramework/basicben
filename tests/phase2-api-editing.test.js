@@ -67,7 +67,7 @@ before(async () => {
   db = await (await import('@basicbenframework/core/db')).getDb()
   auth = await load('src/middleware/auth.ts')
   apiAuth = await load('src/middleware/api-auth.ts')
-  session = await load('src/helpers/session.ts')
+  session = await load('src/auth/session.ts')
   tokens = await import('@basicbenframework/core/auth/api-tokens')
   ;({ PostLock, LOCK_TTL_MS } = await load('src/models/PostLock.ts'))
   snippets = await load('src/controllers/SnippetController.ts')
@@ -331,7 +331,7 @@ describe('post edit locks', () => {
   })
 
   test('a token can never take over', () => {
-    const source = read('src/controllers/PostLockController.ts')
+    const source = read('src/services/post-locks.ts')
     assert.match(source, /const takeOver = !req\.apiToken && /)
   })
 

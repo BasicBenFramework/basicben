@@ -74,7 +74,7 @@ describe('one refused stat does not blank the others', () => {
     // Two cards in a four-column grid is two cards and two empty quarters.
     assert.match(dashboard, /admin-grid-\$\{Math\.min\(4, Math\.max\(2, cards\.length\)\)\}/)
 
-    const layout = read('src/client/layouts/AdminLayout.tsx')
+    const layout = read('src/client/admin.css')
 
     for (const columns of [2, 3, 4]) {
       assert.match(layout, new RegExp(`\\.admin-grid-${columns} \\{`), `there is no ${columns}-column grid to narrow to`)

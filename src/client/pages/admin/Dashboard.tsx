@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { api } from '../../../helpers/api.ts'
+import { api } from '../../lib/api.ts'
 import AdminLayout from '../../layouts/AdminLayout.tsx'
 import type { Post, Page } from '../../../types/index.ts'
 import { Link } from '../../components/Link.tsx'
@@ -105,7 +105,9 @@ export default function AdminDashboard() {
     { href: '/admin/media', label: t('Upload Media'), sub: t('Images and files for posts and pages') },
     { href: '/admin/settings', label: t('Settings'), sub: t('Site name, reading and comments') },
     { href: 'https://basicben.com/docs', label: t('Documentation'), sub: 'basicben.com/docs', external: true },
-    { href: '/', label: t('View Site'), sub: t('Open the public site') }
+    // A real page load in a new tab: the public site is the server's, and in
+    // this app `/` is the dashboard. None at all without a public site.
+    ...(__DISABLE_PUBLIC_SITE__ ? [] : [{ href: '/', label: t('View Site'), sub: t('Open the public site'), external: true }])
   ]
 
   return (

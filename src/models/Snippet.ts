@@ -1,5 +1,5 @@
 import { getDb } from '@basicbenframework/core/db'
-import { insertRow } from '../helpers/insert-row.ts'
+import { insertRow } from './insert-row.ts'
 
 /**
  * Reusable Markdown, inserted into posts as text.

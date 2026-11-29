@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useAuth } from '@basicbenframework/core/client'
-import { api } from '../../../helpers/api.ts'
+import { api } from '../../lib/api.ts'
 import AdminLayout from '../../layouts/AdminLayout.tsx'
 import { Pagination, type PageMeta } from '../../components/admin/Pagination.tsx'
 import { useT } from '../../i18n/index.ts'

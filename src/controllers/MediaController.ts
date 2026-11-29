@@ -1,5 +1,5 @@
 import { can } from '@basicbenframework/core/auth/permissions'
-import { imageSize } from '../helpers/image-size.ts'
+import { imageSize } from '../models/image-size.ts'
 /**
  * Media library.
  *
@@ -19,9 +19,9 @@ import { imageSize } from '../helpers/image-size.ts'
  */
 
 import { signUpload, confirmUpload, deleteUpload } from '@basicbenframework/core/storage/uploads'
-import { getStorage } from '../helpers/storage.ts'
+import { getStorage } from '../site/storage.ts'
 import { Media } from '../models/Media.ts'
-import { guardWrite, MEDIA_HOOKS } from '../helpers/write-hooks.ts'
+import { guardWrite, MEDIA_HOOKS } from '../services/write-hooks.ts'
 import type { Request, Response } from '../types/index.ts'
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024

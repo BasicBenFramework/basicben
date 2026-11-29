@@ -1,9 +1,10 @@
-import { SEO_COLUMNS } from '../helpers/seo-fields.ts'
+import { SEO_COLUMNS } from '../services/seo-fields.ts'
 import { getDb } from '@basicbenframework/core/db'
-import { insertRow } from '../helpers/insert-row.ts'
-import { hooks, HOOKS } from '@basicbenframework/core/hooks'
+import { insertRow } from './insert-row.ts'
+import { hooks } from '@basicbenframework/core/hooks'
+import { CMS_HOOKS } from '../host/hooks.ts'
 import { renderContent } from '@basicbenframework/core/content'
-import { getStorage } from '../helpers/storage.ts'
+import { getStorage } from '../site/storage.ts'
 import { uniqueSlug } from './derive.ts'
 import { livePage } from './visibility.ts'
 import type { Page as PageType } from '../types/index.ts'
@@ -132,7 +133,7 @@ export const Page = {
 
     // The last point a listener can alter what is stored. Its return value has
     // to be what gets written, or the filter is decoration.
-    const contentSaved = await hooks.filter(HOOKS.CONTENT_SAVE, contentHtml, { type: 'page', data })
+    const contentSaved = await hooks.filter(CMS_HOOKS.CONTENT_SAVE, contentHtml, { type: 'page', data })
 
     // Through the query builder, which appends RETURNING id on Postgres. A raw
     // INSERT there reports lastInsertRowid as null, so the row is written and

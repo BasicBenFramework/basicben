@@ -12,9 +12,10 @@
  */
 
 import { getDb, query } from '@basicbenframework/core/db'
-import { insertRow } from '../helpers/insert-row.ts'
+import { insertRow } from './insert-row.ts'
 import { slugify } from '@basicbenframework/core/content'
 import { livePost } from './visibility.ts'
+import { truthy } from './coerce.ts'
 
 /** Keys the built-in taxonomies answer to, and words the API already uses. */
 export const RESERVED_TAXONOMY_KEYS = ['category', 'categories', 'tag', 'tags', 'post_tag', 'type', 'author', 'any']
@@ -44,8 +45,6 @@ export interface TermRecord {
 }
 
 type Errors = Record<string, string[]>
-
-const truthy = (value: unknown) => value === true || value === 1 || value === '1' || value === 'true' || value === 'on'
 
 function label(value: unknown, max = 100): string | null {
   if (typeof value !== 'string') return null

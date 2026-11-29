@@ -66,7 +66,8 @@ describe('deriving a slug and an excerpt', () => {
 })
 
 describe('a post keeps what the editor sent it', () => {
-  const controller = read('src/controllers/PostController.ts')
+  // The controller and the write rules it calls (services/posts.ts).
+  const controller = read('src/controllers/PostController.ts') + read('src/services/posts.ts')
   const model = read('src/models/Post.ts')
 
   test('the SEO panel, the excerpt and the slug reach the controller', () => {
@@ -81,7 +82,8 @@ describe('a post keeps what the editor sent it', () => {
   })
 
   test('an update writes only columns, not whatever keys arrived', () => {
-    assert.match(model, /UPDATABLE\.includes\(key\) && value !== undefined/)
+    // The allowlist, plus the columns a feature registered (allowPostColumns).
+    assert.match(model, /\(UPDATABLE\.includes\(key\) \|\| featureColumns\.has\(key\)\) && value !== undefined/)
   })
 
   test('a request that says nothing about publishing does not unpublish', () => {
@@ -213,7 +215,7 @@ describe('the editor knows which thing it is editing', () => {
       'categories and tags are not both drawn by the same control'
     )
 
-    const layout = read('src/client/layouts/AdminLayout.tsx')
+    const layout = read('src/client/admin.css')
     const chips = layout.slice(layout.indexOf('.admin-term-chips {'))
 
     assert.match(chips.slice(0, chips.indexOf('}')), /margin-bottom/)

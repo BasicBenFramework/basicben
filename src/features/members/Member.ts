@@ -9,9 +9,8 @@
 import { hooks } from '@basicbenframework/core/hooks'
 import { MEMBER_HOOKS } from './events.ts'
 import { getDb } from '@basicbenframework/core/db'
-import { insertRow } from '../../helpers/insert-row.ts'
 import { normalizeEmail } from './session.ts'
-import { parseStoredTimestamp } from '../../models/visibility.ts'
+import { insertRow, parseStoredTimestamp } from '../../host/sdk.ts'
 
 export type MemberStatus = 'active' | 'unsubscribed'
 export const MEMBER_STATUSES: MemberStatus[] = ['active', 'unsubscribed']

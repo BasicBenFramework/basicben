@@ -1,5 +1,5 @@
 import { getDb } from '@basicbenframework/core/db'
-import { exportChunks, EXPORT_FORMAT } from '../helpers/export-data.ts'
+import { exportChunks, EXPORT_FORMAT } from '../ops/export-data.ts'
 import type { Request, Response } from '../types/index.ts'
 
 /**
@@ -21,7 +21,7 @@ export const ExportController = {
    *
    * Secrets never reach this point: `exportChunks` exports an allowlist of
    * tables and drops password hashes from users and credential-looking keys
-   * from settings. See `src/helpers/export-data.ts` and docs/import-export.md.
+   * from settings. See `src/ops/export-data.ts` and docs/import-export.md.
    */
   async download(req: Request, res: Response) {
     const db = await getDb()

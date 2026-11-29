@@ -1,8 +1,8 @@
 /**
  * The feature host: how a feature in `src/features/` plugs into the core.
  *
- * A feature is a folder, a key in `src/features.ts`, and its name in a site's
- * `features` list. It imports core
+ * A feature is a folder (src/features.ts is generated from the folders by
+ * scripts/generate-features.js), and its name in a site's `features` list. It imports core
  * modules directly; this file only offers the registries a feature cannot do
  * without — the places it would otherwise have had to edit a core file. Each
  * one exists because a feature needed it, and nothing is added on speculation.
@@ -12,9 +12,10 @@
  */
 
 import { hooks } from '@basicbenframework/core/hooks'
-import { defineSettings, type SettingDefinition } from '../helpers/site-settings.ts'
-import type { HealthCheck } from '../helpers/health.ts'
-import { setAccessPolicy, type AccessPolicy, type Viewer } from '../helpers/access.ts'
+import { defineSettings, type SettingDefinition } from '../site/site-settings.ts'
+import type { HealthCheck } from '../ops/health.ts'
+import { setAccessPolicy, type AccessPolicy, type Viewer } from '../services/access.ts'
+import { allowPostColumns } from '../models/Post.ts'
 import { manifestsFor } from './enabled.ts'
 import type { FeatureManifest } from './manifest.ts'
 
@@ -60,8 +61,16 @@ export interface Host {
     check(name: string, run: HealthCheckFn): void
   }
   access: {
-    /** Become the site's one access policy (helpers/access.ts). A second registration throws. */
+    /** Become the site's one access policy (services/access.ts). A second registration throws. */
     policy<V extends Viewer>(policy: AccessPolicy<V>): void
+  }
+  content: {
+    /**
+     * Columns this feature owns on `posts` (its migration adds them). Post's
+     * create and update write them when a `post.creating` / `post.updating`
+     * filter puts them in the data; nothing else does.
+     */
+    postColumns(names: string[]): void
   }
 }
 
@@ -114,6 +123,11 @@ function hostFor(feature: string): Host {
     access: {
       policy(policy) {
         setAccessPolicy(policy)
+      }
+    },
+    content: {
+      postColumns(names) {
+        allowPostColumns(names)
       }
     }
   }

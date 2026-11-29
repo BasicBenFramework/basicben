@@ -1,4 +1,5 @@
-import { createClientApp } from '@basicbenframework/core/client'
+import { useEffect } from 'react'
+import { createClientApp, useNavigate, useParams } from '@basicbenframework/core/client'
 
 /**
  * Mirrors the framework's RouteDefinition, which its client entry point does
@@ -14,29 +15,13 @@ type RouteDefinition =
       guest?: boolean
       layout?: React.ComponentType<any> | null
     }
-import { AppLayout } from '../client/layouts/AppLayout.tsx'
 import { AuthLayout } from '../client/layouts/AuthLayout.tsx'
-import { DocsLayout } from '../client/layouts/DocsLayout.tsx'
-import { Home } from '../client/pages/Home.tsx'
+import { ToastProvider } from '../client/contexts/ToastContext.tsx'
 import { Auth } from '../client/pages/Auth.tsx'
 import { AcceptInvite } from '../client/pages/AcceptInvite.tsx'
 import { ForgotPassword } from '../client/pages/ForgotPassword.tsx'
 import { ResetPassword } from '../client/pages/ResetPassword.tsx'
-import { Feed } from '../client/pages/Feed.tsx'
-import { FeedPost } from '../client/pages/FeedPost.tsx'
-import { Posts } from '../client/pages/Posts.tsx'
-import { PostForm } from '../client/pages/PostForm.tsx'
 import { Profile } from '../client/pages/Profile.tsx'
-import { GettingStarted } from '../client/pages/GettingStarted.tsx'
-import { Database } from '../client/pages/Database.tsx'
-import { Routing } from '../client/pages/Routing.tsx'
-import { Authentication } from '../client/pages/Authentication.tsx'
-import { Validation } from '../client/pages/Validation.tsx'
-import { Content } from '../client/pages/Content.tsx'
-import { Storage } from '../client/pages/Storage.tsx'
-import { Extending } from '../client/pages/Extending.tsx'
-import { Headless } from '../client/pages/Headless.tsx'
-import { Testing } from '../client/pages/Testing.tsx'
 
 // Admin pages
 import AdminDashboard from '../client/pages/admin/Dashboard.tsx'
@@ -57,40 +42,40 @@ import AdminRedirects from '../client/pages/admin/Redirects.tsx'
 import AdminSnippets from '../client/pages/admin/Snippets.tsx'
 import AdminTools from '../client/pages/admin/Tools.tsx'
 import AdminHealth from '../client/pages/admin/Health.tsx'
+import AdminApiReference from '../client/pages/admin/ApiReference.tsx'
 import { featurePages } from '../client/host/index.ts'
-
-// Admin layout wrapper (no default layout)
-const NoLayout = ({ children }: { children: React.ReactNode }) => <>{children}</>
 
 // Features' admin screens were registered by src/main.tsx before it imported
 // this module, so featurePages() below already lists them.
 
 /**
- * The public site: the marketing page, the built-in blog, and the framework
- * documentation. Present unless DISABLE_PUBLIC_SITE is set, which is how you
- * run this purely as a backend for something else — the admin and the content
- * API, with nothing for a visitor to land on.
- *
- * `__DISABLE_PUBLIC_SITE__` is a build-time constant, so these routes and the
- * pages they name are dropped from the bundle rather than merely unreachable.
+ * A path that moved: replace it with its new home, keeping its params. The
+ * router has no redirect entry of its own, so this is a route whose component
+ * navigates once, with `replace` so Back does not land on it again.
  */
-const publicRoutes: Record<string, RouteDefinition> = __DISABLE_PUBLIC_SITE__
-  ? {}
-  : {
-      '/': Home,
-      '/feed': Feed,
-      '/feed/:id': FeedPost,
-      '/docs': { component: GettingStarted, layout: DocsLayout },
-      '/docs/routing': { component: Routing, layout: DocsLayout },
-      '/docs/database': { component: Database, layout: DocsLayout },
-      '/docs/authentication': { component: Authentication, layout: DocsLayout },
-      '/docs/validation': { component: Validation, layout: DocsLayout },
-      '/docs/content': { component: Content, layout: DocsLayout },
-      '/docs/storage': { component: Storage, layout: DocsLayout },
-      '/docs/extending': { component: Extending, layout: DocsLayout },
-      '/docs/headless': { component: Headless, layout: DocsLayout },
-      '/docs/testing': { component: Testing, layout: DocsLayout }
-    }
+function redirectTo(target: (params: Record<string, string>) => string): React.ComponentType {
+  return function Redirect() {
+    const navigate = useNavigate()
+    const params = useParams() as Record<string, string>
+    const to = target(params)
+    useEffect(() => { navigate(to, { replace: true }) }, [to, navigate])
+    return null
+  }
+}
+
+/**
+ * Where the CMS's screens used to be. The framework's demo app had its own
+ * post list and editor at /posts and the API reference at /docs/headless;
+ * Profile sat outside the admin. Links and bookmarks to them still arrive.
+ * The rest of the old /docs pages belonged to the framework and are gone.
+ */
+const movedRoutes: Record<string, RouteDefinition> = {
+  '/posts': redirectTo(() => '/admin/posts'),
+  '/posts/new': redirectTo(() => '/admin/posts/new'),
+  '/posts/:id/edit': redirectTo(({ id }) => `/admin/posts/${encodeURIComponent(id)}/edit`),
+  '/docs/headless': redirectTo(() => '/admin/api-reference'),
+  '/profile': redirectTo(() => '/admin/profile')
+}
 
 /**
  * Signing in is always reachable; signing *up* is not.
@@ -115,58 +100,63 @@ const authRoutes: Record<string, RouteDefinition> = {
     : { '/register': { component: Auth, layout: AuthLayout, guest: true } })
 }
 
+// No default `layout`: every admin screen draws its own AdminLayout, and the
+// sign-in screens name AuthLayout below.
 export default createClientApp({
-  layout: AppLayout,
+  // Toasts are raised from sign-in and admin screens alike, and must survive
+  // the navigation that often follows them ("Welcome back!", then /admin).
+  provider: ToastProvider,
+  // Where a guest-only route (sign-in) sends someone already signed in, and
+  // where logout() lands — which, being behind the auth guard, is /login.
+  homePath: '/admin',
   // Page changes cross-fade (View Transitions; core 0.10.1). Browsers
   // without it, and reduced motion, navigate as before. See styles.css.
   transitions: true,
   routes: {
-    ...publicRoutes,
     ...authRoutes,
+    ...movedRoutes,
 
-    // With no public site, `/` would otherwise 404 for someone who simply
-    // opened the domain, so it points at the admin instead.
+    // The app has no public pages. A public site is the server's: with the
+    // theme feature on, `/` is rendered by its request.before listener and
+    // never reaches this router. Otherwise `/` would 404 for someone who
+    // simply opened the domain, so it is the dashboard — with or without
+    // DISABLE_PUBLIC_SITE.
     //
     // `auth: true` and not `guest: true`, which is what this was first and was
     // wrong: the router sends a signed-in visitor away from a guest route by
-    // navigating to `/`, so making `/` itself a guest route looped it against
-    // itself and rendered nothing. A blank page, only once you were logged in.
+    // navigating to its home path, so making that path itself a guest route
+    // looped it against itself and rendered nothing. A blank page, only once
+    // you were logged in.
     //
     // As an auth route it works from both sides — the same guard sends a
     // signed-out visitor to /login, and a signed-in one lands where they were
     // going anyway.
-    ...(__DISABLE_PUBLIC_SITE__
-      ? { '/': { component: AdminDashboard, layout: NoLayout, auth: true } }
-      : {}),
+    '/': { component: AdminDashboard, auth: true },
 
-    '/posts': { component: Posts, auth: true },
-    '/posts/new': { component: PostForm, auth: true },
-    '/posts/:id/edit': { component: PostForm, auth: true },
-    '/profile': { component: Profile, auth: true },
-
-    // Admin routes (use their own layout)
-    '/admin': { component: AdminDashboard, layout: NoLayout, auth: true },
-    '/admin/posts': { component: AdminPosts, layout: NoLayout, auth: true },
-    '/admin/content/:type': { component: AdminPosts, layout: NoLayout, auth: true },
-    '/admin/content-types': { component: AdminContentTypes, layout: NoLayout, auth: true },
-    '/admin/taxonomies': { component: AdminTaxonomies, layout: NoLayout, auth: true },
-    '/admin/posts/new': { component: AdminPostEditor, layout: NoLayout, auth: true },
-    '/admin/posts/:id/edit': { component: AdminPostEditor, layout: NoLayout, auth: true },
-    '/admin/pages': { component: AdminPages, layout: NoLayout, auth: true },
-    '/admin/pages/new': { component: AdminPostEditor, layout: NoLayout, auth: true },
-    '/admin/pages/:id/edit': { component: AdminPostEditor, layout: NoLayout, auth: true },
-    '/admin/categories': { component: AdminCategories, layout: NoLayout, auth: true },
-    '/admin/tags': { component: AdminTags, layout: NoLayout, auth: true },
-    '/admin/comments': { component: AdminComments, layout: NoLayout, auth: true },
-    '/admin/media': { component: AdminMedia, layout: NoLayout, auth: true },
-    '/admin/tokens': { component: AdminTokens, layout: NoLayout, auth: true },
-    '/admin/settings': { component: AdminSettings, layout: NoLayout, auth: true },
-    '/admin/navigation': { component: AdminNavigation, layout: NoLayout, auth: true },
-    '/admin/redirects': { component: AdminRedirects, layout: NoLayout, auth: true },
-    '/admin/snippets': { component: AdminSnippets, layout: NoLayout, auth: true },
-    '/admin/tools': { component: AdminTools, layout: NoLayout, auth: true },
-    '/admin/health': { component: AdminHealth, layout: NoLayout, auth: true },
-    ...Object.fromEntries(featurePages().map(([path, component]) => [path, { component, layout: NoLayout, auth: true }])),
-    '/admin/users': { component: AdminUsers, layout: NoLayout, auth: true },
+    '/admin': { component: AdminDashboard, auth: true },
+    '/admin/posts': { component: AdminPosts, auth: true },
+    '/admin/content/:type': { component: AdminPosts, auth: true },
+    '/admin/content-types': { component: AdminContentTypes, auth: true },
+    '/admin/taxonomies': { component: AdminTaxonomies, auth: true },
+    '/admin/posts/new': { component: AdminPostEditor, auth: true },
+    '/admin/posts/:id/edit': { component: AdminPostEditor, auth: true },
+    '/admin/pages': { component: AdminPages, auth: true },
+    '/admin/pages/new': { component: AdminPostEditor, auth: true },
+    '/admin/pages/:id/edit': { component: AdminPostEditor, auth: true },
+    '/admin/categories': { component: AdminCategories, auth: true },
+    '/admin/tags': { component: AdminTags, auth: true },
+    '/admin/comments': { component: AdminComments, auth: true },
+    '/admin/media': { component: AdminMedia, auth: true },
+    '/admin/tokens': { component: AdminTokens, auth: true },
+    '/admin/settings': { component: AdminSettings, auth: true },
+    '/admin/navigation': { component: AdminNavigation, auth: true },
+    '/admin/redirects': { component: AdminRedirects, auth: true },
+    '/admin/snippets': { component: AdminSnippets, auth: true },
+    '/admin/tools': { component: AdminTools, auth: true },
+    '/admin/health': { component: AdminHealth, auth: true },
+    '/admin/profile': { component: Profile, auth: true },
+    '/admin/api-reference': { component: AdminApiReference, auth: true },
+    ...Object.fromEntries(featurePages().map(([path, component]) => [path, { component, auth: true }])),
+    '/admin/users': { component: AdminUsers, auth: true },
   }
 })

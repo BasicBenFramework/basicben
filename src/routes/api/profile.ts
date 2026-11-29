@@ -1,11 +1,7 @@
 import { ProfileController } from '../../controllers/ProfileController.ts'
 import { auth } from '../../middleware/auth.ts'
 import { accountChangeLimit } from '../../middleware/rate-limits.ts'
-
-interface Router {
-  get: (path: string, ...handlers: Function[]) => void
-  put: (path: string, ...handlers: Function[]) => void
-}
+import type { Router } from '../../host/index.ts'
 
 export default (router: Router) => {
   router.get('/api/profile', auth, ProfileController.show)

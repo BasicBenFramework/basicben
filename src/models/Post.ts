@@ -1,8 +1,9 @@
 import { getDb } from '@basicbenframework/core/db'
-import { insertRow } from '../helpers/insert-row.ts'
-import { hooks, HOOKS } from '@basicbenframework/core/hooks'
+import { insertRow } from './insert-row.ts'
+import { hooks } from '@basicbenframework/core/hooks'
+import { CMS_HOOKS } from '../host/hooks.ts'
 import { renderContent } from '@basicbenframework/core/content'
-import { getStorage } from '../helpers/storage.ts'
+import { getStorage } from '../site/storage.ts'
 import { derivedFields } from './derive.ts'
 import type { Post as PostType } from '../types/index.ts'
 import { livePost } from './visibility.ts'
@@ -29,7 +30,6 @@ interface CreatePostData {
   canonical_url?: string | null
   noindex?: number
   visibility?: string
-  send_newsletter?: number
   is_private?: number
   /** Content type key (migration 038). Absent means `post`. */
   post_type?: string
@@ -38,6 +38,9 @@ interface CreatePostData {
   /** The editor's idempotency key for a first autosave (migration 044). */
   autosave_key?: string
 }
+
+/** Values for columns a feature registered (`allowPostColumns`). */
+type FeatureColumns = Record<string, unknown>
 
 interface UpdatePostData {
   user_id?: number
@@ -62,7 +65,6 @@ interface UpdatePostData {
   canonical_url?: string | null
   noindex?: number
   visibility?: string
-  send_newsletter?: number
   is_private?: number
   post_type?: string
   fields?: string | null
@@ -83,11 +85,35 @@ const UPDATABLE = [
   'status', 'deleted_at', 'live_notified',
   'og_title', 'og_description', 'og_image', 'twitter_title', 'twitter_description',
   'twitter_image', 'canonical_url', 'noindex',
-  'visibility', 'send_newsletter', 'is_private',
-  // Content types (migrations 038–039). Validated by helpers/content-model.ts
+  'visibility', 'is_private',
+  // Content types (migrations 038–039). Validated by services/content-model.ts
   // before they reach here.
   'post_type', 'fields'
 ]
+
+/**
+ * Columns a feature owns on `posts`, opened through `host.content.postColumns`.
+ *
+ * Its migration adds the column; its `post.creating` / `post.updating` filter
+ * puts the value in the data; this lets create() and update() write it. A
+ * column nobody registered is ignored like any other unknown key, so a feature
+ * that is switched off stops writing its column. Written as given, when given:
+ * on create, a column left out takes its database default.
+ */
+const featureColumns = new Set<string>()
+
+/** Let create() and update() write these feature-owned columns. */
+export function allowPostColumns(names: string[]): void {
+  for (const name of names) {
+    if (!/^[a-z_][a-z0-9_]*$/.test(name)) throw new Error(`"${name}" is not a column name`)
+    featureColumns.add(name)
+  }
+}
+
+/** The feature columns present in `data`, as [column, value] pairs. */
+function featureValues(data: Record<string, unknown>): Array<[string, unknown]> {
+  return [...featureColumns].filter((key) => data[key] !== undefined).map((key) => [key, data[key]])
+}
 
 /** The social and indexing fields, written on create exactly as given. */
 export const SEO_FIELDS = [
@@ -357,7 +383,7 @@ export const Post = {
     return (await withAuthors(await withFeaturedImages([row])))[0]
   },
 
-  async create(data: CreatePostData): Promise<PostType> {
+  async create(data: CreatePostData & FeatureColumns): Promise<PostType> {
     const db = await getDb()
 
     // Markdown is what the author wrote and what gets stored; the HTML beside
@@ -368,7 +394,7 @@ export const Post = {
 
     // The last point a listener can alter what is stored. Its return value has
     // to be what gets written, or the filter is decoration.
-    const contentSaved = await hooks.filter(HOOKS.CONTENT_SAVE, contentHtml, { type: 'post', data })
+    const contentSaved = await hooks.filter(CMS_HOOKS.CONTENT_SAVE, contentHtml, { type: 'post', data })
 
     // A slug and an excerpt the author did not type. Both were columns the
     // editor showed and nothing ever wrote: every post this CMS created had a
@@ -394,12 +420,12 @@ export const Post = {
       status: data.status ?? (data.published ? 'published' : 'draft'),
       live_notified: data.live_notified ?? 1,
       visibility: data.visibility ?? 'public',
-      send_newsletter: data.send_newsletter ?? 0,
       is_private: data.is_private ? 1 : 0,
       post_type: data.post_type ?? 'post',
       fields: data.fields ?? null,
       ...(data.autosave_key ? { autosave_key: data.autosave_key } : {}),
-      ...Object.fromEntries(SEO_FIELDS.filter((key) => data[key] !== undefined).map((key) => [key, data[key]]))
+      ...Object.fromEntries(SEO_FIELDS.filter((key) => data[key] !== undefined).map((key) => [key, data[key]])),
+      ...Object.fromEntries(featureValues(data as Record<string, unknown>))
     })
 
     const now = new Date().toISOString()
@@ -414,7 +440,7 @@ export const Post = {
     }
   },
 
-  async update(id: number, data: UpdatePostData): Promise<PostType> {
+  async update(id: number, data: UpdatePostData & FeatureColumns): Promise<PostType> {
     const db = await getDb()
     const existing = await this.find(id)
 
@@ -449,7 +475,7 @@ export const Post = {
     // would bind undefined into the statement, which is either an error or a
     // null depending on the driver — both of them wrong.
     const writable = Object.entries(updateData).filter(
-      ([key, value]) => UPDATABLE.includes(key) && value !== undefined
+      ([key, value]) => (UPDATABLE.includes(key) || featureColumns.has(key)) && value !== undefined
     )
 
     if (writable.length === 0) return this.find(id) as Promise<PostType>

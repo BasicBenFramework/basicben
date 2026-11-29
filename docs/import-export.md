@@ -10,7 +10,7 @@ Everything here runs as a script against the database the app uses
   object key for media; key for settings) and **leaves existing rows alone**
   unless `--update` is passed, so re-running is safe;
 - never modifies an existing user account, even with `--update`;
-- converts HTML to Markdown the same way (`src/cli/lib/html-to-markdown.mjs`)
+- converts HTML to Markdown the same way (`src/cli/lib/html-to-markdown.ts`)
   and stores the source HTML, sanitized, as `content_html`;
 - keeps original slugs and dates;
 - ends with a summary of what was created, matched, updated and skipped, and
@@ -134,7 +134,7 @@ target does not have and skip tables it does not have, with a note.
 
 `basicben-cms import:wxr` reads the XML from wp-admin → Tools → Export → All
 content. Offline: the old site need not be running. The XML parser
-(`src/cli/lib/xml.mjs`) refuses DTDs and decodes only XML's five entities and
+(`src/cli/lib/xml.ts`) refuses DTDs and decodes only XML's five entities and
 numeric references, so a hostile file cannot expand entities.
 
 | WordPress | Here |

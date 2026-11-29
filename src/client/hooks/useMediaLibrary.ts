@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api } from '../../helpers/api.ts'
+import { api } from '../lib/api.ts'
 import { t } from '../i18n/index.ts'
 
 /**

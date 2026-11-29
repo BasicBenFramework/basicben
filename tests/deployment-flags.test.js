@@ -53,9 +53,9 @@ describe('DISABLE_REGISTRATION', () => {
   test('is enforced in the controller, not only in the router', () => {
     // A route the UI does not link to is still a route, and a middleware
     // guard on the router would not know whether this is the first account.
-    // DISABLE_REGISTRATION or the setting, through helpers/config.ts.
+    // DISABLE_REGISTRATION or the setting, through site/config.ts.
     assert.match(controller, /!registrationOpen\(\)/)
-    assert.match(read('src/helpers/config.ts'), /configValue\('DISABLE_REGISTRATION'\) !== 'true'/)
+    assert.match(read('src/site/config.ts'), /configValue\('DISABLE_REGISTRATION'\) !== 'true'/)
     assert.match(controller, /Registration is closed/)
   })
 
@@ -97,11 +97,7 @@ describe('DISABLE_REGISTRATION', () => {
   })
 
   test('nothing links to a route that will not exist', () => {
-    for (const file of [
-      'src/client/components/Nav/DesktopNav.tsx',
-      'src/client/components/Nav/MobileNav.tsx',
-      'src/client/pages/Auth.tsx'
-    ]) {
+    for (const file of ['src/client/pages/Auth.tsx']) {
       const source = read(file)
 
       if (!source.includes("'/register'")) continue
@@ -136,43 +132,42 @@ describe('DISABLE_PUBLIC_SITE', () => {
     assert.doesNotMatch(v1, /DISABLE_PUBLIC_SITE/)
   })
 
-  test('the public pages come out of the bundle', () => {
+  test('the app has no public pages left to drop', () => {
+    // The framework's demo app (a marketing page, its docs, a client-side
+    // blog) is gone; a public site is the theme feature's, rendered on the
+    // server. So the flag no longer gates a block of routes.
     const app = read('src/routes/App.tsx')
 
-    assert.match(app, /const publicRoutes[^=]*= __DISABLE_PUBLIC_SITE__/)
-
-    for (const route of ["'/feed'", "'/docs'", "'/feed/:id'"]) {
-      assert.ok(app.includes(route), `${route} should still be defined, inside the guard`)
+    for (const route of ["'/feed'", "'/feed/:id'", "'/docs'"]) {
+      assert.ok(!app.includes(route), `${route} is back`)
     }
+    assert.doesNotMatch(app, /publicRoutes/)
   })
 
   test('the root path still resolves, so the domain is not a dead end', () => {
+    // With the theme on, `/` is answered on the server (request.before) and
+    // never reaches the app. Otherwise the app must lead somewhere.
     const app = read('src/routes/App.tsx')
 
-    assert.match(
-      app,
-      /__DISABLE_PUBLIC_SITE__\s*\?\s*\{ '\/': \{ component: AdminDashboard[^}]*auth: true/,
-      'with no public site, / should lead somewhere rather than 404'
-    )
+    assert.match(app, /'\/': \{ component: AdminDashboard[^}]*auth: true/, '/ should lead somewhere rather than 404')
   })
 
   test('the root path is not a guest route', () => {
     // This shipped broken. The router sends a signed-in visitor away from a
-    // guest route by navigating to '/', so making '/' itself a guest route
-    // loops it against itself and renders null — a blank page, and only once
-    // you are logged in, which is the worst time to find out.
+    // guest route by navigating to its home path, so making that path a guest
+    // route loops it against itself and renders null — a blank page, and only
+    // once you are logged in, which is the worst time to find out.
     //
     // An auth route works from both sides: the same guard sends a signed-out
     // visitor to /login.
     const app = read('src/routes/App.tsx')
-    const root = app.match(/__DISABLE_PUBLIC_SITE__[\s\S]{0,160}?'\/': \{[^}]*\}/)
+    const home = app.match(/homePath: '([^']+)'/)?.[1] ?? '/'
 
-    assert.ok(root, 'the guarded root route should be findable')
-    assert.doesNotMatch(
-      root[0],
-      /guest:\s*true/,
-      "'/' must not be a guest route: the router redirects guests to '/', which is itself"
-    )
+    for (const path of new Set(['/', home])) {
+      const route = app.match(new RegExp(`'${path.replace(/\//g, '\\/')}': (\\{[^}]*\\})`))
+      assert.ok(route, `${path} should be routed`)
+      assert.doesNotMatch(route[1], /guest:\s*true/, `${path} must not be a guest route: guests are sent there`)
+    }
   })
 
   test('the root path does not render the auth page', () => {
@@ -204,25 +199,18 @@ describe('DISABLE_PUBLIC_SITE', () => {
     }
   })
 
-  test('the nav does not point at pages that were removed', () => {
-    for (const file of [
-      'src/client/components/Nav/DesktopNav.tsx',
-      'src/client/components/Nav/MobileNav.tsx',
-      // The admin sidebar's "View site" is the easy one to miss: it is not in
-      // the public nav, so it survives every check aimed there.
-      'src/client/layouts/AdminLayout.tsx'
-    ]) {
+  test('the admin does not point at pages that were removed', () => {
+    // "View site" is the easy one to miss: it is not a menu item, so it
+    // survives every check aimed at the menu. It opens `/` as a real page
+    // load, where the server decides what the public site is, and only when
+    // there is one.
+    for (const file of ['src/client/layouts/AdminLayout.tsx', 'src/client/pages/admin/Dashboard.tsx']) {
       const source = read(file)
 
-      for (const dead of ["'/docs'", "'/feed'", 'View site']) {
-        if (!source.includes(dead)) continue
-
-        assert.match(
-          source,
-          /!__DISABLE_PUBLIC_SITE__/,
-          `${file} links to ${dead} without guarding it`
-        )
+      for (const dead of ["'/docs'", "'/feed'", "'/posts'"]) {
+        assert.ok(!source.includes(dead), `${file} links to ${dead}, which is gone`)
       }
+      assert.match(source, /__DISABLE_PUBLIC_SITE__/, `${file} offers the public site without checking there is one`)
     }
   })
 })

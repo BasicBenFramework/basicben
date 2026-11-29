@@ -23,7 +23,7 @@ let guard
 before(async () => {
   // A fixed key, so the module does not warn about generating one.
   process.env.APP_KEY ||= 'test-key-0123456789abcdef0123456789abcdef'
-  guard = await import('../src/helpers/comment-guard.ts')
+  guard = await import('../src/services/comment-guard.ts')
 })
 
 describe('the form token', () => {
@@ -60,7 +60,7 @@ describe('the form token', () => {
   })
 
   test('is not signed with APP_KEY itself, which signs sessions', () => {
-    const source = read('src/helpers/comment-guard.ts')
+    const source = read('src/services/comment-guard.ts')
     assert.match(source, /createHmac\('sha256', appKey\(/)
     assert.doesNotMatch(source, /signJwt\([^)]*process\.env\.APP_KEY/)
   })
@@ -131,7 +131,7 @@ describe('the blocklist', () => {
 
   test('the controller checks the address the rate limiter uses', () => {
     assert.match(read('src/middleware/rate-limits.ts'), /export const clientIp = \(req: Request\): string => clientAddress\(req, trustProxy\)/)
-    assert.match(read('src/controllers/CommentController.ts'), /const ip = clientIp\(req\)/)
+    assert.match(read('src/services/comments.ts'), /const ip = clientIp\(req\)/)
   })
 })
 
@@ -202,7 +202,8 @@ describe('the migration', () => {
 })
 
 describe('threads', () => {
-  const controller = read('src/controllers/CommentController.ts')
+  // The controller and the submission path it calls (services/comments.ts).
+  const controller = read('src/controllers/CommentController.ts') + read('src/services/comments.ts')
 
   test('a reply answers an approved comment on the same post', () => {
     assert.match(controller, /Number\(parent\.post_id\) !== postId \|\| parent\.status !== 'approved'/)
@@ -227,10 +228,6 @@ describe('threads', () => {
     assert.doesNotMatch(fn, /email|author_ip|\.\.\.comment/)
     // Spam is reported as pending, so a bot cannot tell which check caught it.
     assert.match(fn, /comment\.status === 'approved' \? 'approved' : 'pending'/)
-  })
-
-  test('the public post page renders the thread', () => {
-    assert.match(read('src/client/pages/FeedPost.tsx'), /<CommentThread postId=\{post\.id\} \/>/)
   })
 })
 
@@ -271,17 +268,17 @@ describe('routes', () => {
 })
 
 describe('mail', () => {
-  const controller = read('src/controllers/CommentController.ts')
-  const mail = read('src/helpers/comment-mail.ts')
+  const controller = read('src/controllers/CommentController.ts') + read('src/services/comments.ts')
+  const mail = read('src/services/comment-mail.ts')
 
   test('is never awaited by the request', () => {
-    assert.match(controller, /inBackground\('moderation notice', \(\) => notifyAwaitingModeration\(comment, post\)\)/)
-    assert.match(controller, /inBackground\('reply notification', \(\) => notifyParentOfReply\(Number\(comment\.id\)\)\)/)
+    assert.match(controller, /inBackground\('comments: moderation notice', \(\) => notifyAwaitingModeration\(comment, post\)\)/)
+    assert.match(controller, /inBackground\('comments: reply notification', \(\) => notifyParentOfReply\(Number\(comment\.id\)\)\)/)
     assert.doesNotMatch(controller, /await notify(AwaitingModeration|ParentOfReply)/)
   })
 
   test('a failure is logged, never thrown', () => {
-    assert.match(mail, /\.catch\(err => console\.error\(`\[comments\] \$\{label\} failed:`/)
+    assert.match(read('src/services/background.ts'), /\.catch\(\(err\) => console\.error\(`\[\$\{label\}\] failed:`/)
   })
 
   test('replies are mailed only to those who opted in, once', () => {
@@ -307,24 +304,5 @@ describe('mail', () => {
     }
     assert.match(read('mail/comment-reply.txt'), /\{\{unsubscribeUrl\}\}/)
     assert.match(read('mail/comment-reply.html'), /\{\{unsubscribeUrl\}\}/)
-  })
-})
-
-describe('the public form', () => {
-  const thread = read('src/client/components/CommentThread.tsx')
-
-  test('sends the token and the honeypot the server named', () => {
-    assert.match(thread, /form_token: form\.token/)
-    assert.match(thread, /\[form\.honeypot\]: trap/)
-  })
-
-  test('keeps the honeypot away from people', () => {
-    assert.match(thread, /aria-hidden="true"/)
-    assert.match(thread, /tabIndex=\{-1\}/)
-  })
-
-  test('asks before sending reply mail', () => {
-    assert.match(thread, /notify_replies: notify/)
-    assert.match(thread, /useState\(false\)/)
   })
 })

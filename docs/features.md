@@ -23,7 +23,8 @@ src/features/<name>/
   README.md      what it does and why
 ```
 
-It is turned on by one line in each list, in the same order:
+The folder is the declaration. `npm run generate:features` writes the three
+lists that load features from the folders (a test fails while they are stale):
 
 | List | Imports |
 |---|---|
@@ -41,8 +42,8 @@ plain Node, without booting the server or a database.
   list order. The theme catches `/:slug`, so it stays last.
 - **Features never import each other.** Two features that need to talk do it
   through hooks.
-- **A feature may import core freely**: models, helpers, middleware. The host
-  only covers what a feature could not do without editing a core file.
+- **A feature's server code imports the CMS only through `src/host/sdk.ts`**
+  (and core, and its own folder). `tests/feature-boundary.test.js` enforces it.
 - **Migrations stay in `db/migrations/`.** A removed feature leaves its tables
   behind, empty and harmless. Nothing is dropped automatically.
 

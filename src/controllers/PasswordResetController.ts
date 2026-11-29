@@ -22,16 +22,16 @@ import { DEFAULT_ROLE } from '@basicbenframework/core/auth/permissions'
 import { issueToken, redeemToken, revokeTokens, TOKEN_KINDS } from '@basicbenframework/core/auth/tokens'
 import { sendMail } from '@basicbenframework/core/mail'
 // The site's mail/ first, then the CMS's.
-import { renderMail } from '../helpers/mail-templates.ts'
+import { renderMail } from '../site/mail-templates.ts'
 import { User } from '../models/User.ts'
 import { TwoFactor } from '../models/TwoFactor.ts'
 import { Credential } from '../models/Credential.ts'
 import { emailSendLimiter } from '../middleware/rate-limits.ts'
-import { issueSessionToken, revokeSessions } from '../helpers/session.ts'
+import { issueSessionToken, revokeSessions } from '../auth/session.ts'
 import type { Request, Response } from '../types/index.ts'
-import { siteName } from '../helpers/config.ts'
+import { siteName } from '../site/config.ts'
+import { appUrl } from '../site/site.ts'
 
-const appUrl = () => process.env.APP_URL || 'http://localhost:3000'
 
 const RESET_TTL = 60 * 60 * 1000 // 1 hour
 

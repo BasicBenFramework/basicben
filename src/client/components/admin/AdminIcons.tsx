@@ -101,6 +101,7 @@ const paths: Record<string, React.ReactNode> = {
       <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
     </>
   ),
+  reference: <path d="M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14" />,
   site: (
     <>
       <circle cx="12" cy="12" r="9" />
@@ -124,10 +125,8 @@ const byPath: Record<string, string> = {
   '/admin/snippets': 'snippets',
   '/admin/navigation': 'navigation',
   '/admin/redirects': 'redirects',
-  // Outside /admin, because it is the one screen every account has, admin area
-  // or not. It still belongs in this map — an item without one falls back to
-  // the emoji the server supplied, which is the look these icons replaced.
-  '/profile': 'profile',
+  '/admin/profile': 'profile',
+  '/admin/api-reference': 'reference',
   '/admin/settings': 'settings',
   '/admin/users': 'users',
   '/admin/tools': 'tools',

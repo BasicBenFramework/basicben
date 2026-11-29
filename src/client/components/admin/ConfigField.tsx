@@ -1,7 +1,7 @@
 import React from 'react'
 import { useT, slots } from '../../i18n/index.ts'
 
-/** Where a configurable value comes from, as `GET /api/settings` reports it (helpers/config.ts). */
+/** Where a configurable value comes from, as `GET /api/settings` reports it (site/config.ts). */
 export interface ConfigStatus {
   env: string
   setting: string

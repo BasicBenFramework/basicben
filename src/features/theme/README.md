@@ -19,8 +19,8 @@ access policy decides. A withheld entry shows its excerpt and a notice.
 
 ## Removing it
 
-Delete this folder and its line in each of the three feature lists. The CMS
+Delete this folder, run `node scripts/generate-features.js`. The CMS
 then runs headless: the content API, feeds, sitemap and the admin are core
 and carry on. A stored `public_theme` setting is left in the database,
-unused. The theme must stay last in `src/features.ts`: its `/:slug` and
+unused. The theme must stay last in a site's `features` list: its `/:slug` and
 `/:base/:slug` routes would catch anything mounted after them.

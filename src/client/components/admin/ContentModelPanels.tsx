@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { api } from '../../../helpers/api.ts'
+import { api } from '../../lib/api.ts'
 import TermPicker from './TermPicker.tsx'
 import { useT } from '../../i18n/index.ts'
 import type { AdminContentType } from '../../hooks/useContentTypes.ts'

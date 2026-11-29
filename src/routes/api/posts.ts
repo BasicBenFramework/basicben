@@ -3,13 +3,7 @@ import { PostLockController } from '../../controllers/PostLockController.ts'
 import { auth } from '../../middleware/auth.ts'
 import { authOrToken, requireSession } from '../../middleware/api-auth.ts'
 import { requireCapability } from '@basicbenframework/core/auth/permissions'
-
-interface Router {
-  get: (path: string, ...handlers: Function[]) => void
-  post: (path: string, ...handlers: Function[]) => void
-  put: (path: string, ...handlers: Function[]) => void
-  delete: (path: string, ...handlers: Function[]) => void
-}
+import type { Router } from '../../host/index.ts'
 
 // The Admin API. These routes take a session or an API token holding
 // content:write; with a token the request acts as the token's owner, so every

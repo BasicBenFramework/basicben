@@ -1,9 +1,5 @@
 import { useEffect, useMemo, useState, FormEvent, ChangeEvent } from 'react'
-import { api } from '../../../helpers/api.ts'
-import { Card } from '../Card.tsx'
-import { Input } from '../Input.tsx'
-import { Button } from '../Button.tsx'
-import { useTheme } from '../ThemeContext.tsx'
+import { api } from '../../lib/api.ts'
 import { useToast } from '../../contexts/ToastContext.tsx'
 import { useT } from '../../i18n/index.ts'
 import { createPasskey, passkeyError, passkeysSupported } from '../../webauthn.ts'
@@ -34,7 +30,7 @@ function OtpQr({ uri, label }: { uri: string; label: string }) {
   const modules = useMemo(() => qrModules(uri), [uri])
   const size = modules.length + 8
   return (
-    <svg role="img" aria-label={label} viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges" className="w-44 h-44 rounded-md bg-white">
+    <svg role="img" aria-label={label} viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges" className="admin-qr">
       <path d={qrPath(modules)} fill="#000" />
     </svg>
   )
@@ -48,7 +44,6 @@ function OtpQr({ uri, label }: { uri: string; label: string }) {
  */
 export function SecurityCard() {
   const { t } = useT()
-  const { t: theme } = useTheme()
   const toast = useToast()
 
   const [status, setStatus] = useState<TwoFactorStatus | null>(null)
@@ -149,8 +144,6 @@ export function SecurityCard() {
   }
 
   const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : t('never'))
-  const muted = `text-xs ${theme.muted}`
-  const row = `flex items-center justify-between gap-3 py-2 border-t ${theme.border}`
 
   const pendingTitle: Record<Pending['kind'], string> = {
     'setup': t('Set up an authenticator app'),
@@ -161,132 +154,131 @@ export function SecurityCard() {
   }
 
   return (
-    <Card>
-      <div className="space-y-4">
+    <div className="admin-card">
+      <div className="admin-card-intro">
+        <h2 className="admin-card-title">{t('Two-step verification')}</h2>
+        <p className="admin-hint">
+          {t('An authenticator app asks for a code after your password. A passkey can sign you in on its own.')}
+        </p>
+      </div>
+
+      {/* Authenticator app */}
+      <div className="admin-setting">
         <div>
-          <h2 className="font-medium">{t('Two-step verification')}</h2>
-          <p className={muted}>
-            {t('An authenticator app asks for a code after your password. A passkey can sign you in on its own.')}
-          </p>
+          <div className="admin-setting-title">{t('Authenticator app')}</div>
+          <div className="admin-setting-sub">
+            {!status ? '…'
+              : status.totp.enabled
+                ? t('On since {date}. {count} recovery codes left.', { date: date(status.totp.enabledAt), count: status.recoveryCodesRemaining })
+                : t('Off')}
+          </div>
         </div>
+        {status && (status.totp.enabled ? (
+          <div className="admin-actions">
+            <button type="button" className="admin-btn" onClick={() => ask({ kind: 'rotate' })}>{t('New codes')}</button>
+            <button type="button" className="admin-btn admin-btn-danger" onClick={() => ask({ kind: 'disable' })}>{t('Turn off')}</button>
+          </div>
+        ) : !enrolment && (
+          <button type="button" className="admin-btn admin-btn-primary" onClick={() => ask({ kind: 'setup' })}>{t('Set up')}</button>
+        ))}
+      </div>
 
-        {/* Authenticator app */}
-        <div className={row}>
+      {enrolment && (
+        <form onSubmit={confirmCode} className="admin-panel">
+          <p>{t('Scan this with your authenticator app, then enter the code it shows.')}</p>
+          <OtpQr uri={enrolment.uri} label={t('QR code for your authenticator app')} />
           <div>
-            <div className="text-sm font-medium">{t('Authenticator app')}</div>
-            <div className={muted}>
-              {!status ? '…'
-                : status.totp.enabled
-                  ? t('On since {date}. {count} recovery codes left.', { date: date(status.totp.enabledAt), count: status.recoveryCodesRemaining })
-                  : t('Off')}
-            </div>
+            <div className="admin-setting-sub">{t('Or type this setup key')}</div>
+            <code className="admin-secret">{enrolment.secret.match(/.{1,4}/g)?.join(' ')}</code>
           </div>
-          {status && (status.totp.enabled ? (
-            <div className="flex gap-2 shrink-0">
-              <Button type="button" variant="secondary" onClick={() => ask({ kind: 'rotate' })}>{t('New codes')}</Button>
-              <Button type="button" variant="danger" onClick={() => ask({ kind: 'disable' })}>{t('Turn off')}</Button>
-            </div>
-          ) : !enrolment && (
-            <Button type="button" className="shrink-0" onClick={() => ask({ kind: 'setup' })}>{t('Set up')}</Button>
-          ))}
+          {/* otpauth: is handed to whichever authenticator app is installed. */}
+          <button type="button" onClick={() => { window.location.href = enrolment.uri }} className="admin-text-btn admin-small">
+            {t('Open in an authenticator app on this device')}
+          </button>
+          <input
+            autoFocus
+            required
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            pattern="[0-9]{6}"
+            placeholder={'000000'}
+            aria-label={t('Authentication code')}
+            value={code}
+            onChange={(e: ChangeEvent<HTMLInputElement>) => setCode(e.target.value.replace(/\D/g, ''))}
+            className="admin-input admin-input-code"
+          />
+          <div className="admin-actions">
+            <button type="submit" className="admin-btn admin-btn-primary" disabled={busy}>{busy ? '…' : t('Turn on')}</button>
+            <button type="button" className="admin-btn admin-btn-ghost" onClick={() => setEnrolment(null)}>{t('Cancel')}</button>
+          </div>
+        </form>
+      )}
+
+      {codes && (
+        <div className="admin-panel">
+          <p className="admin-setting-title">{t('Save your recovery codes')}</p>
+          <p className="admin-setting-sub">{t('Each works once, if you lose your phone. They will not be shown again.')}</p>
+          <div className="admin-codes">
+            {codes.map((c) => <span key={c}>{c}</span>)}
+          </div>
+          <div className="admin-actions">
+            <button type="button" className="admin-btn" onClick={() => navigator.clipboard?.writeText(codes.join('\n')).then(() => toast.success(t('Copied.')))}>{t('Copy')}</button>
+            <button type="button" className="admin-btn" onClick={download}>{t('Download')}</button>
+            <button type="button" className="admin-btn admin-btn-ghost" onClick={() => setCodes(null)}>{t('Done')}</button>
+          </div>
         </div>
+      )}
 
-        {enrolment && (
-          <form onSubmit={confirmCode} className={`space-y-3 rounded-lg border ${theme.border} p-3`}>
-            <p className="text-sm">{t('Scan this with your authenticator app, then enter the code it shows.')}</p>
-            <OtpQr uri={enrolment.uri} label={t('QR code for your authenticator app')} />
-            <div>
-              <div className={muted}>{t('Or type this setup key')}</div>
-              <code className="block mt-1 text-sm font-mono break-all select-all">{enrolment.secret.match(/.{1,4}/g)?.join(' ')}</code>
-            </div>
-            {/* otpauth: is handed to whichever authenticator app is installed. */}
-            <button type="button" onClick={() => { window.location.href = enrolment.uri }} className="block text-xs underline">
-              {t('Open in an authenticator app on this device')}
-            </button>
-            <Input
-              autoFocus
-              required
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              pattern="[0-9]{6}"
-              placeholder={'000000'}
-              value={code}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => setCode(e.target.value.replace(/\D/g, ''))}
-              className="font-mono tracking-[0.3em] text-center"
-            />
-            <div className="flex gap-2">
-              <Button type="submit" disabled={busy}>{busy ? '…' : t('Turn on')}</Button>
-              <Button type="button" variant="ghost" onClick={() => setEnrolment(null)}>{t('Cancel')}</Button>
-            </div>
-          </form>
-        )}
-
-        {codes && (
-          <div className={`space-y-3 rounded-lg border ${theme.border} p-3`}>
-            <p className="text-sm font-medium">{t('Save your recovery codes')}</p>
-            <p className={muted}>{t('Each works once, if you lose your phone. They will not be shown again.')}</p>
-            <div className="grid grid-cols-2 gap-1 font-mono text-sm select-all">
-              {codes.map((c) => <span key={c}>{c}</span>)}
-            </div>
-            <div className="flex gap-2">
-              <Button type="button" variant="secondary" onClick={() => navigator.clipboard?.writeText(codes.join('\n')).then(() => toast.success(t('Copied.')))}>{t('Copy')}</Button>
-              <Button type="button" variant="secondary" onClick={download}>{t('Download')}</Button>
-              <Button type="button" variant="ghost" onClick={() => setCodes(null)}>{t('Done')}</Button>
-            </div>
+      {/* Passkeys */}
+      <div className="admin-setting">
+        <div>
+          <div className="admin-setting-title">{t('Passkeys')}</div>
+          <div className="admin-setting-sub">
+            {passkeysSupported() ? t('Sign in with your fingerprint, face or screen lock instead of your password.') : t('This browser does not support passkeys.')}
           </div>
-        )}
-
-        {/* Passkeys */}
-        <div className={`border-t ${theme.border} pt-2`}>
-          <div className="flex items-center justify-between gap-3 py-2">
-            <div>
-              <div className="text-sm font-medium">{t('Passkeys')}</div>
-              <div className={muted}>
-                {passkeysSupported() ? t('Sign in with your fingerprint, face or screen lock instead of your password.') : t('This browser does not support passkeys.')}
-              </div>
-            </div>
-            {passkeysSupported() && (
-              <Button type="button" className="shrink-0" onClick={() => ask({ kind: 'add-passkey' })}>{t('Add')}</Button>
-            )}
-          </div>
-          {passkeys.map((p) => (
-            <div key={p.id} className={row}>
-              <div>
-                <div className="text-sm">{p.label}</div>
-                <div className={muted}>{t('Added {added} · last used {used}', { added: date(p.createdAt), used: date(p.lastUsedAt) })}</div>
-              </div>
-              <Button type="button" variant="ghost" onClick={() => ask({ kind: 'remove-passkey', id: p.id, label: p.label })}>{t('Remove')}</Button>
-            </div>
-          ))}
         </div>
-
-        {pending && (
-          <form onSubmit={confirm} className={`space-y-3 rounded-lg border ${theme.border} p-3`}>
-            <p className="text-sm font-medium">
-              {pendingTitle[pending.kind]}{pending.kind === 'remove-passkey' ? `: ${pending.label}` : ''}
-            </p>
-            {pending.kind === 'add-passkey' && (
-              <Input placeholder={t('Name, such as “MacBook” or “Phone”')} value={label} maxLength={60} onChange={(e: ChangeEvent<HTMLInputElement>) => setLabel(e.target.value)} />
-            )}
-            <Input
-              type="password"
-              autoFocus
-              required
-              autoComplete="current-password"
-              placeholder={t('Current password')}
-              value={password}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => setPassword(e.target.value)}
-            />
-            <div className="flex gap-2">
-              <Button type="submit" disabled={busy} variant={pending.kind === 'disable' || pending.kind === 'remove-passkey' ? 'danger' : 'primary'}>
-                {busy ? '…' : t('Continue')}
-              </Button>
-              <Button type="button" variant="ghost" onClick={() => setPending(null)}>{t('Cancel')}</Button>
-            </div>
-          </form>
+        {passkeysSupported() && (
+          <button type="button" className="admin-btn admin-btn-primary" onClick={() => ask({ kind: 'add-passkey' })}>{t('Add')}</button>
         )}
       </div>
-    </Card>
+      {passkeys.map((p) => (
+        <div key={p.id} className="admin-setting">
+          <div>
+            <div>{p.label}</div>
+            <div className="admin-setting-sub">{t('Added {added} · last used {used}', { added: date(p.createdAt), used: date(p.lastUsedAt) })}</div>
+          </div>
+          <button type="button" className="admin-btn admin-btn-ghost" onClick={() => ask({ kind: 'remove-passkey', id: p.id, label: p.label })}>{t('Remove')}</button>
+        </div>
+      ))}
+
+      {pending && (
+        <form onSubmit={confirm} className="admin-panel">
+          <p className="admin-setting-title">
+            {pendingTitle[pending.kind]}{pending.kind === 'remove-passkey' ? `: ${pending.label}` : ''}
+          </p>
+          {pending.kind === 'add-passkey' && (
+            <input className="admin-input" placeholder={t('Name, such as “MacBook” or “Phone”')} aria-label={t('Name')} value={label} maxLength={60} onChange={(e: ChangeEvent<HTMLInputElement>) => setLabel(e.target.value)} />
+          )}
+          <input
+            className="admin-input"
+            type="password"
+            autoFocus
+            required
+            autoComplete="current-password"
+            placeholder={t('Current password')}
+            aria-label={t('Current password')}
+            value={password}
+            onChange={(e: ChangeEvent<HTMLInputElement>) => setPassword(e.target.value)}
+          />
+          <div className="admin-actions">
+            <button type="submit" disabled={busy} className={`admin-btn ${pending.kind === 'disable' || pending.kind === 'remove-passkey' ? 'admin-btn-danger' : 'admin-btn-primary'}`}>
+              {busy ? '…' : t('Continue')}
+            </button>
+            <button type="button" className="admin-btn admin-btn-ghost" onClick={() => setPending(null)}>{t('Cancel')}</button>
+          </div>
+        </form>
+      )}
+    </div>
   )
 }

@@ -1,10 +1,7 @@
-import {
-  PublicContent,
-  paging,
-  contentFormat
-} from '../models/PublicContent.ts'
+import { PublicContent, contentFormat } from '../models/PublicContent.ts'
+import { paginationFrom, meta, PUBLIC_PER_PAGE } from '../models/pagination.ts'
 import { taxonomyFilters } from '../models/Taxonomy.ts'
-import { viewerOf } from '../helpers/access.ts'
+import { viewerOf } from '../services/access.ts'
 import type { Request, Response } from '../types/index.ts'
 
 /**
@@ -20,7 +17,7 @@ import type { Request, Response } from '../types/index.ts'
  */
 export const PublicApiController = {
   async posts(req: Request, res: Response) {
-    const { page, perPage, offset } = paging(req.query)
+    const { page, perPage, offset } = paginationFrom(req.query, PUBLIC_PER_PAGE)
 
     const { posts, total } = await PublicContent.posts({
       perPage,
@@ -39,18 +36,7 @@ export const PublicApiController = {
       taxonomy: taxonomyFilters(req.query, req.query.tax)
     })
 
-    res.json({
-      data: posts,
-      meta: {
-        page,
-        per_page: perPage,
-        total,
-        // Computed rather than left to the consumer: total/per_page is the sum
-        // people get wrong, and an off-by-one here means a paginating client
-        // either misses the last page or loops forever on an empty one.
-        total_pages: Math.max(1, Math.ceil(total / perPage))
-      }
-    })
+    res.json({ data: posts, meta: meta(page, perPage, total) })
   },
 
   async post(req: Request, res: Response) {
@@ -64,7 +50,7 @@ export const PublicApiController = {
   },
 
   async pages(req: Request, res: Response) {
-    const { page, perPage, offset } = paging(req.query)
+    const { page, perPage, offset } = paginationFrom(req.query, PUBLIC_PER_PAGE)
 
     const { pages, total } = await PublicContent.pages({
       perPage,
@@ -72,10 +58,7 @@ export const PublicApiController = {
       format: contentFormat(req.query)
     })
 
-    res.json({
-      data: pages,
-      meta: { page, per_page: perPage, total, total_pages: Math.max(1, Math.ceil(total / perPage)) }
-    })
+    res.json({ data: pages, meta: meta(page, perPage, total) })
   },
 
   async page(req: Request, res: Response) {

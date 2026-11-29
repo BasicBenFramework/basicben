@@ -7,23 +7,16 @@
  * thing, and markup has to be asked for by name. `raw()` is used in exactly
  * two kinds of place: `content_html`, which the framework's sanitizer produced
  * at save time, and the admin's code injection, which is trusted by design
- * (see helpers/site-settings.ts).
+ * (see site/site-settings.ts).
  *
- * No dependencies and no DOM, so tests import this directly.
+ * No DOM and nothing beyond core's escaper, so tests import this directly.
  */
 
-const ESCAPES: Record<string, string> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-  '`': '&#96;'
-}
+import { escapeHtml as escapeText } from '@basicbenframework/core/content'
 
-/** Escape text for an HTML text node or a quoted attribute value. */
+/** Escape text for an HTML text node or a quoted attribute value. Core's escaper; null and undefined are empty. */
 export function escapeHtml(value: unknown): string {
-  return String(value ?? '').replace(/[&<>"'`]/g, (char) => ESCAPES[char])
+  return escapeText(String(value ?? ''))
 }
 
 /** Markup that is already safe to emit as-is. */

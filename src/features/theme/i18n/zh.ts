@@ -1,4 +1,4 @@
-import type { Dictionary } from '../../../client/i18n/index.ts'
+import type { Dictionary } from '../../../host/sdk.ts'
 
 /** Simplified Chinese for the theme feature. Merged over the admin's own dictionary. */
 const strings: Dictionary = {

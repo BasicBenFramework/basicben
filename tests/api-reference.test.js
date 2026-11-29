@@ -1,7 +1,7 @@
 /**
  * The consumer API reference is generated, and this is what keeps it that way.
  *
- * `/docs/headless` used to list the endpoints and say nothing about what came
+ * The API reference (`/docs/headless` then, `/admin/api-reference` now) used to list the endpoints and say nothing about what came
  * back, so the only way to learn the response shape was to read
  * `PublicContent.ts`. Writing the tables by hand would have fixed the symptom
  * and created the disease: a second declaration of the same shape, drifting
@@ -23,7 +23,7 @@ import { generate, OUTPUT, parseInterface, parseRoutes } from '../scripts/genera
 import { compareShape, SHAPES } from '../scripts/api-reference-shapes.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const DOCS = join(ROOT, 'src/client/pages/Headless.tsx')
+const DOCS = join(ROOT, 'src/client/pages/admin/ApiReference.tsx')
 
 describe('the generated API reference', () => {
   test('the checked-in file is what the generator produces', () => {
@@ -51,9 +51,9 @@ describe('the generated API reference', () => {
     // table sitting next to it is the drift this whole approach avoids.
     const page = readFileSync(DOCS, 'utf-8')
 
-    assert.match(page, /from '\.\/api-reference(\.ts)?'/, 'the Headless page does not import the reference')
-    assert.match(page, /SHAPES\.map/, 'the Headless page does not render the shapes')
-    assert.match(page, /ENDPOINTS\.map/, 'the Headless page does not render the endpoints')
+    assert.match(page, /from '\.\/api-reference(\.ts)?'/, 'the API reference page does not import the reference')
+    assert.match(page, /SHAPES\.map/, 'the API reference page does not render the shapes')
+    assert.match(page, /ENDPOINTS\.map/, 'the API reference page does not render the endpoints')
   })
 })
 

@@ -1,6 +1,6 @@
 /**
  * Configuration from settings, with the environment winning
- * (src/helpers/config.ts), and the secrets among it (src/helpers/secrets.ts).
+ * (src/site/config.ts), and the secrets among it (src/site/secrets.ts).
  */
 
 import { test, describe, beforeEach } from 'node:test'
@@ -11,11 +11,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const load = (path) => import(pathToFileURL(join(ROOT, path)).href)
 
-const { encryptSecret, decryptSecret, isEncrypted } = await load('src/helpers/secrets.ts')
-const config = await load('src/helpers/config.ts')
-const { settingsStorageConfig, storageSource } = await load('src/helpers/storage.ts')
-const { validateSettings, isSecretDefinition } = await load('src/helpers/site-settings.ts')
-const { isSecretSetting } = await load('src/helpers/export-data.ts')
+const { encryptSecret, decryptSecret, isEncrypted } = await load('src/site/secrets.ts')
+const config = await load('src/site/config.ts')
+const { settingsStorageConfig, storageSource } = await load('src/site/storage.ts')
+const { validateSettings, isSecretDefinition } = await load('src/site/site-settings.ts')
+const { isSecretSetting } = await load('src/ops/export-data.ts')
 
 const KEY = 'k'.repeat(32)
 const VARS = ['SITE_NAME', 'SITE_URL', 'DISABLE_REGISTRATION', 'IMAGE_TRANSFORM_URL', 'S3_BUCKET', 'S3_ENDPOINT', 'S3_REGION',

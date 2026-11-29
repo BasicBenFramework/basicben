@@ -37,10 +37,19 @@ function method(source, name) {
   return source.slice(start, next === -1 ? undefined : next)
 }
 
+/** The body of one exported function in a service module, up to the next export. */
+function fn(source, name) {
+  const start = source.indexOf(`export async function ${name}(`)
+  assert.ok(start !== -1, `${name} should exist`)
+  const next = source.indexOf('\nexport ', start + 1)
+  return source.slice(start, next === -1 ? undefined : next)
+}
+
 describe('the users API', () => {
   const routes = routesIn('src/routes/api/users.ts')
   const file = read('src/routes/api/users.ts')
   const controller = read('src/controllers/UserController.ts')
+  const service = read('src/services/users.ts')
 
   test('is registered with the server, since route autoloading is off', () => {
     const server = read('src/server/index.ts')
@@ -77,12 +86,13 @@ describe('the users API', () => {
   test('the last active admin cannot be demoted, disabled or deleted', () => {
     // Enforced in the statement, not by counting first: two admins demoting
     // each other at once would both count two and leave none.
-    assert.match(controller, /const KEEPS_AN_ADMIN = `\(/)
-    assert.match(controller, /others\.role = 'admin' AND others\.disabled_at IS NULL AND others\.id != \?/)
+    assert.match(service, /const KEEPS_AN_ADMIN = `\(/)
+    assert.match(service, /others\.role = 'admin' AND others\.disabled_at IS NULL AND others\.id != \?/)
 
-    for (const name of ['update', 'disable', 'destroy']) {
+    for (const [name, write] of [['update', 'changeRole'], ['disable', 'disableUser'], ['destroy', 'deleteUser']]) {
+      assert.match(fn(service, write), /\$\{KEEPS_AN_ADMIN\}/, `${write} writes without the last-admin guard`)
       const body = method(controller, name)
-      assert.match(body, /\$\{KEEPS_AN_ADMIN\}/, `${name} writes without the last-admin guard`)
+      assert.match(body, new RegExp(`if \\(!\\(await ${write}\\(`), `${name} ignores ${write}'s refusal`)
       assert.match(body, /LAST_ADMIN \}, 409/, `${name} does not refuse with 409`)
     }
   })
@@ -94,9 +104,9 @@ describe('the users API', () => {
   })
 
   test('a role change validates the role and ends their sessions', () => {
-    const body = method(controller, 'update')
+    assert.match(method(controller, 'update'), /isValidRole\(role\)/)
 
-    assert.match(body, /isValidRole\(role\)/)
+    const body = fn(service, 'changeRole')
     assert.match(body, /await revokeSessions\(id\)/)
     assert.ok(
       body.indexOf('changed.changes') < body.indexOf('revokeSessions(id)'),
@@ -105,7 +115,7 @@ describe('the users API', () => {
   })
 
   test('disabling ends their sessions', () => {
-    assert.match(method(controller, 'disable'), /await revokeSessions\(id\)/)
+    assert.match(fn(service, 'disableUser'), /await revokeSessions\(id\)/)
   })
 
   test('the listing pages, searches and filters', () => {
@@ -113,27 +123,28 @@ describe('the users API', () => {
 
     assert.match(body, /paginationFrom\(req\.query\)/)
     assert.match(body, /meta\(page, perPage, total\)/)
-    assert.match(body, /LOWER\(users\.name\) LIKE \? ESCAPE/)
-    assert.match(body, /LOWER\(users\.email\) LIKE \? ESCAPE/)
-    assert.match(body, /isValidRole\(role\)/)
-    assert.match(body, /ORDER BY users\.created_at DESC, users\.id DESC/)
-    assert.match(controller, /post_count: Number\(row\.post_count/)
+    const query = fn(service, 'listUsers')
+    assert.match(query, /LOWER\(users\.name\) LIKE \? ESCAPE/)
+    assert.match(query, /LOWER\(users\.email\) LIKE \? ESCAPE/)
+    assert.match(query, /isValidRole\(role\)/)
+    assert.match(query, /ORDER BY users\.created_at DESC, users\.id DESC/)
+    assert.match(service, /post_count: Number\(row\.post_count/)
   })
 
   test('never returns a password', () => {
-    assert.doesNotMatch(controller.slice(controller.indexOf('const SELECT_USERS')), /users\.password|SELECT \* FROM users/)
+    assert.doesNotMatch(service.slice(service.indexOf('const SELECT_USERS')), /users\.password|SELECT \* FROM users/)
   })
 
   test('deleting someone with posts requires somewhere to put them', () => {
-    const body = method(controller, 'destroy')
+    assert.match(method(controller, 'destroy'), /postCount > 0 && !reassignTo/)
 
-    assert.match(body, /postCount > 0 && !reassignTo/)
+    const body = fn(service, 'deleteUser')
     assert.match(body, /UPDATE posts SET user_id = \? WHERE user_id = \?/)
     assert.match(body, /db\.transaction\(/, 'the reassignment and the delete must commit together')
   })
 
   test('deleting removes their credentials explicitly', () => {
-    const body = method(controller, 'destroy')
+    const body = fn(service, 'deleteUser')
 
     for (const table of ['api_tokens', 'auth_tokens', 'user_two_factor', 'user_credentials']) {
       assert.match(body, new RegExp(`DELETE FROM ${table} WHERE user_id = \\?`), `${table} rows are left behind`)
@@ -142,12 +153,14 @@ describe('the users API', () => {
 })
 
 describe('invitations', () => {
-  const controller = read('src/controllers/UserController.ts')
+  const controller = read('src/controllers/InvitationController.ts')
+  const service = read('src/services/invitations.ts')
 
   test('reuse auth_tokens with a kind of their own', () => {
-    assert.match(controller, /export const INVITATION_KIND = 'invitation'/)
-    assert.match(controller, /issueToken\(req\.userId!, INVITATION_KIND/)
-    assert.match(controller, /INVITATION_TTL = 7 \* 24 \* 60 \* 60 \* 1000/)
+    assert.match(service, /export const INVITATION_KIND = 'invitation'/)
+    assert.match(service, /issueToken\(inviter\.id, INVITATION_KIND/)
+    assert.match(service, /INVITATION_TTL = 7 \* 24 \* 60 \* 60 \* 1000/)
+    assert.match(method(controller, 'store'), /invite\(\{ id: req\.userId!/)
   })
 
   test('refuse an address that already has an account', () => {
@@ -155,8 +168,8 @@ describe('invitations', () => {
   })
 
   test('email a link to the accept page, from a template of their own', () => {
-    assert.match(controller, /\/invite\/\$\{token\}/)
-    assert.match(controller, /renderMail\('invitation'/)
+    assert.match(service, /\/invite\/\$\{token\}/)
+    assert.match(service, /renderMail\('invitation'/)
     assert.ok(existsSync(join(ROOT, 'mail/invitation.txt')))
     assert.ok(existsSync(join(ROOT, 'mail/invitation.html')))
     assert.match(read('mail/invitation.html'), /\{\{inviteUrl\}\}/)
@@ -166,17 +179,18 @@ describe('invitations', () => {
     // On a closed site an invitation is the only way in. The switch belongs
     // to self-service sign-up, which this is not.
     assert.doesNotMatch(controller, /process\.env\.DISABLE_REGISTRATION/)
+    assert.doesNotMatch(service, /process\.env\.DISABLE_REGISTRATION/)
     assert.doesNotMatch(read('src/routes/api/users.ts'), /DISABLE_REGISTRATION ===/)
   })
 
   test('accepting spends the token atomically and verifies the address', () => {
     const body = method(controller, 'accept')
 
-    assert.match(body, /redeemToken\(token, INVITATION_KIND\)/)
+    assert.match(fn(service, 'redeemInvitation'), /redeemToken\(token, INVITATION_KIND\)/)
     assert.match(body, /email_verified: 1/)
     assert.match(body, /issueSessionToken\(/)
     assert.ok(
-      body.indexOf('hashPassword(') < body.indexOf('redeemToken('),
+      body.indexOf('hashPassword(') < body.indexOf('redeemInvitation('),
       'the slow hash should run before the token is spent'
     )
   })
@@ -185,7 +199,7 @@ describe('invitations', () => {
     const body = method(controller, 'show')
 
     assert.match(body, /peekInvitation\(/)
-    assert.doesNotMatch(body, /redeemToken/)
+    assert.doesNotMatch(body, /redeem/)
   })
 })
 
@@ -195,7 +209,7 @@ describe('the Users screen', () => {
   const admin = read('src/controllers/AdminController.ts')
 
   test('is routed', () => {
-    assert.match(app, /'\/admin\/users': \{ component: AdminUsers, layout: NoLayout, auth: true \}/)
+    assert.match(app, /'\/admin\/users': \{ component: AdminUsers, auth: true \}/)
   })
 
   test('is in the menu only for someone who can manage users', () => {

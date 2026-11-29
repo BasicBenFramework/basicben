@@ -107,7 +107,7 @@ test('the headless variant sends only the API and its documents to the function'
 test("the server's imports lead the tracer to the CMS's migrations and mail", () => {
   assert.match(read('src/server/index.ts'), /^import '\.\.\/config\.ts'$/m)
   assert.match(read('src/config.ts'), /new URL\('\.\.\/db\/migrations\/', import\.meta\.url\)/)
-  assert.match(read('src/helpers/mail-templates.ts'), /new URL\('\.\.\/\.\.\/mail\/', import\.meta\.url\)/)
+  assert.match(read('src/site/mail-templates.ts'), /new URL\('\.\.\/\.\.\/mail\/', import\.meta\.url\)/)
 })
 
 test("the CMS's migrations are JavaScript", async () => {

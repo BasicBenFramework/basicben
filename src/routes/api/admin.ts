@@ -1,11 +1,7 @@
 import { AdminController } from '../../controllers/AdminController.ts'
 import { auth } from '../../middleware/auth.ts'
 import { requireCapability } from '@basicbenframework/core/auth/permissions'
-
-interface Router {
-  get: (path: string, ...handlers: Function[]) => void
-  post: (path: string, ...handlers: Function[]) => void
-}
+import type { Router } from '../../host/index.ts'
 
 export default (router: Router) => {
   // The admin UI asks the server what to render, because that is the realm

@@ -19,7 +19,8 @@ const read = (path) => readFileSync(join(ROOT, path), 'utf-8')
 
 describe('publishing is a capability', () => {
   const routes = read('src/routes/api/posts.ts')
-  const controller = read('src/controllers/PostController.ts')
+  // The controller and the write rules it calls (services/posts.ts).
+  const controller = read('src/controllers/PostController.ts') + read('src/services/posts.ts')
 
   test('creating a post needs post.create, not just a session', () => {
     assert.match(routes, /router\.post\('\/api\/posts', (auth|contentWrite), requireCapability\('post\.create'\)/)
@@ -42,14 +43,14 @@ describe('publishing is a capability', () => {
 
 describe('secrets stay apart', () => {
   test('webhooks are signed with WEBHOOK_SECRET, never APP_KEY', () => {
-    const hooks = read('src/hooks.ts')
+    const hooks = read('src/services/webhooks.ts')
     assert.match(hooks, /process\.env\.WEBHOOK_SECRET/)
     assert.doesNotMatch(hooks, /secret: process\.env\.APP_KEY/)
   })
 })
 
 describe('comments', () => {
-  const controller = read('src/controllers/CommentController.ts')
+  const controller = read('src/controllers/CommentController.ts') + read('src/services/comments.ts')
   const model = read('src/models/Comment.ts')
 
   test('the whole thread is for moderators only', () => {

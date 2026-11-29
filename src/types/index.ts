@@ -85,7 +85,7 @@ export interface Post {
   twitter_image?: number | null
   canonical_url?: string | null
   noindex?: number | boolean
-  /** Who may read the body: `public`, or a level the access policy defines (helpers/access.ts). */
+  /** Who may read the body: `public`, or a level the access policy defines (services/access.ts). */
   visibility?: string
   /** 1 when private: published, but only for people who can edit it, in the admin (migration 043). */
   is_private?: number | boolean
@@ -234,7 +234,7 @@ export interface Request {
    */
   apiToken?: { id: number; name: string; scopes: string[] }
   /**
-   * The reader the access policy identified (helpers/access.ts), or null.
+   * The reader the access policy identified (services/access.ts), or null.
    * Opaque to core. Never an admin principal: nothing that sets this touches
    * `user` or `userId`.
    */

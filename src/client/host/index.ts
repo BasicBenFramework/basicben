@@ -89,7 +89,7 @@ export function registerAdminFeatures(features: AdminFeature[], manifests: Featu
 export interface SettingsSectionProps {
   values: Record<string, string>
   onChange(changes: Record<string, string>): void
-  /** Where each value the environment can also set comes from (helpers/config.ts). */
+  /** Where each value the environment can also set comes from (site/config.ts). */
   config?: ConfigStatus[]
   /** Which secret settings are saved. Their values are never sent. */
   secrets?: Record<string, boolean>

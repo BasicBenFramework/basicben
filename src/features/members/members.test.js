@@ -29,7 +29,7 @@ process.env.APP_URL = 'https://cms.example.test'
 process.env.SITE_URL = 'https://blog.example.test'
 
 let db, hooks, HOOKS, auth, session, memberAuth, memberMw, MemberController, MemberAdminController
-let Member, PublicContent, cacheable, FeedController, newsletter, gating, csv, siteSettings, PostController
+let Member, PublicContent, cacheable, FeedController, newsletter, newsletterEndpoints, gating, csv, siteSettings, PostController
 
 /** Every mail the app tried to send, captured and cancelled. */
 const outbox = []
@@ -112,7 +112,7 @@ before(async () => {
   }, { name: 'test:outbox' })
 
   auth = await load('src/middleware/auth.ts')
-  session = await load('src/helpers/session.ts')
+  session = await load('src/auth/session.ts')
   // Registered through the real host, as the server does: the settings, the
   // access policy, the newsletter listeners and the cron tasks.
   await (await load('src/host/index.ts')).registerFeatures([(await load(`${FEATURE}/index.ts`)).default])
@@ -127,9 +127,10 @@ before(async () => {
   ;({ FeedController } = await load('src/controllers/FeedController.ts'))
   ;({ PostController } = await load('src/controllers/PostController.ts'))
   newsletter = await load(`${FEATURE}/newsletter.ts`)
-  gating = await load('src/helpers/gating.ts')
+  newsletterEndpoints = await load(`${FEATURE}/newsletter-endpoints.ts`)
+  gating = await load('src/services/gating.ts')
   csv = await load(`${FEATURE}/csv.ts`)
-  siteSettings = await load('src/helpers/site-settings.ts')
+  siteSettings = await load('src/site/site-settings.ts')
 
   ids.admin = await addUser('Admin', 'admin')
   ids.author = await addUser('Author', 'author')
@@ -418,7 +419,7 @@ describe('members-only posts', () => {
   })
 
   test('the policy is this feature, offering members and paid, keyed on X-Member-Token', async () => {
-    const access = await load('src/helpers/access.ts')
+    const access = await load('src/services/access.ts')
     assert.deepStrictEqual(access.accessLevels(), ['public', 'members', 'paid'])
     assert.deepStrictEqual(access.credentialHeaders(), ['X-Member-Token'])
   })
@@ -656,16 +657,16 @@ describe('newsletters', () => {
   test('the cron endpoint needs CRON_SECRET', async () => {
     delete process.env.CRON_SECRET
     const off = response()
-    await newsletter.newslettersCronEndpoint(request({ headers: { authorization: 'Bearer anything' } }), off)
+    await newsletterEndpoints.newslettersCronEndpoint(request({ headers: { authorization: 'Bearer anything' } }), off)
     assert.strictEqual(off.status, 404)
 
     process.env.CRON_SECRET = 'cron-secret'
     const wrong = response()
-    await newsletter.newslettersCronEndpoint(request({ headers: { authorization: 'Bearer nope' } }), wrong)
+    await newsletterEndpoints.newslettersCronEndpoint(request({ headers: { authorization: 'Bearer nope' } }), wrong)
     assert.strictEqual(wrong.status, 404)
 
     const right = response()
-    await newsletter.newslettersCronEndpoint(request({ headers: { authorization: 'Bearer cron-secret' } }), right)
+    await newsletterEndpoints.newslettersCronEndpoint(request({ headers: { authorization: 'Bearer cron-secret' } }), right)
     assert.strictEqual(right.status, 200)
     assert.ok('sent' in right.body)
     delete process.env.CRON_SECRET

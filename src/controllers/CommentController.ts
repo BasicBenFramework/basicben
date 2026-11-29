@@ -1,20 +1,20 @@
 import { validate, rules } from '@basicbenframework/core/validation'
-import { hooks, HOOKS } from '@basicbenframework/core/hooks'
+import { hooks } from '@basicbenframework/core/hooks'
+import { CMS_HOOKS } from '../host/hooks.ts'
+import { escapeHtml } from '@basicbenframework/core/content'
 import { Comment } from '../models/Comment.ts'
 import { Settings } from '../models/Settings.ts'
 import { Post } from '../models/Post.ts'
 import { can } from '@basicbenframework/core/auth/permissions'
 import { paginationFrom, meta } from '../models/pagination.ts'
-import { clientIp } from '../middleware/rate-limits.ts'
-import { guardWrite } from '../helpers/write-hooks.ts'
 import {
-  MAX_DEPTH, HONEYPOT_FIELD, DEFAULT_MAX_LINKS, COMMENT_STATUSES,
-  isCommentStatus, issueFormToken, readUnsubscribeToken, parseBlocklist, assess,
+  MAX_DEPTH, HONEYPOT_FIELD, COMMENT_STATUSES,
+  isCommentStatus, issueFormToken, readUnsubscribeToken,
   type CommentStatus
-} from '../helpers/comment-guard.ts'
-import {
-  inBackground, notifyAwaitingModeration, notifyParentOfReply, notifyAudience, NOTIFY_AUDIENCES
-} from '../helpers/comment-mail.ts'
+} from '../services/comment-guard.ts'
+import { notifyParentOfReply, NOTIFY_AUDIENCES } from '../services/comment-mail.ts'
+import { inBackground } from '../services/background.ts'
+import { submitComment, commentSettings } from '../services/comments.ts'
 import type { Request, Response, Comment as CommentType } from '../types/index.ts'
 
 /** The most comments one bulk action may touch: a page and then some. */
@@ -54,25 +54,12 @@ function idsFrom(value: unknown): number[] | null {
 /** Everything that should follow a comment becoming approved. */
 async function afterApproved(changed: CommentType[], userId?: number) {
   for (const comment of changed) {
-    await hooks.fire(HOOKS.COMMENT_APPROVED, { comment, userId })
+    await hooks.fire(CMS_HOOKS.COMMENT_APPROVED, { comment, userId })
     if (comment.parent_id) {
-      inBackground('reply notification', () => notifyParentOfReply(Number(comment.id)))
+      inBackground('comments: reply notification', () => notifyParentOfReply(Number(comment.id)))
     }
   }
 }
-
-async function commentSettings() {
-  const maxLinks = Number.parseInt((await Settings.get('comment_max_links')) ?? '', 10)
-  return {
-    comment_blocklist: (await Settings.get('comment_blocklist')) ?? '',
-    comment_max_links: Number.isInteger(maxLinks) && maxLinks >= 0 ? maxLinks : DEFAULT_MAX_LINKS,
-    comment_notify: await notifyAudience()
-  }
-}
-
-const escapeHtml = (value: string) => value
-  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-  .replace(/"/g, '&quot;').replace(/'/g, '&#39;')
 
 /** A bare page for the unsubscribe link, which is opened from a mail client, not the app. */
 function page(res: Response, status: number, title: string, body: string) {
@@ -165,138 +152,12 @@ export const CommentController = {
   },
 
   async store(req: Request, res: Response) {
-    const postId = parseInt(req.params.postId)
-
-    // Check if comments are allowed
-    const allowComments = await Settings.getAllowComments()
-    if (!allowComments) {
-      return res.json({ error: 'Comments are disabled' }, 403)
-    }
-
-    const requiresAuth = !req.userId
-    const validationRules: Record<string, unknown[]> = {
-      content: [rules.required, rules.string, rules.min(3), rules.max(2000)]
-    }
-
-    // If not authenticated, require author info
-    if (requiresAuth) {
-      validationRules.author_name = [rules.required, rules.string, rules.min(2), rules.max(100)]
-      validationRules.author_email = [rules.required, rules.email]
-    }
-
-    const result = await validate(req.body, validationRules)
-
-    if (result.fails()) {
-      return res.json({ errors: result.errors }, 422)
-    }
-
-    const body = req.body as Record<string, unknown>
-    const { content, author_name, author_email } = body as {
-      content: string
-      author_name?: string
-      author_email?: string
-    }
-    // A checkbox arrives as true, "true", "on" or "1" depending on the form.
-    const notifyReplies = [true, 'true', 'on', '1', 1].includes(body.notify_replies as never)
-
-    // Only a published post takes comments; otherwise anyone could attach text
-    // to a draft by guessing its id.
-    const post = await Post.findPublishedById(postId)
-    if (!post) {
-      return res.json({ error: 'Post not found' }, 404)
-    }
-
-    // A reply must answer a comment on the same post, or a thread could be
-    // stitched together across posts; must answer one readers can see, or a
-    // reply could be hung on a pending comment to fish for whether it exists;
-    // and must not nest deeper than the page will draw.
-    let parent_id: number | undefined
-    const requestedParent = body.parent_id
-    if (requestedParent !== undefined && requestedParent !== null && requestedParent !== '') {
-      const parent = await Comment.find(Number(requestedParent))
-      // Not approved gets the same answer as missing, for the reason above.
-      if (!parent || Number(parent.post_id) !== postId || parent.status !== 'approved') {
-        return res.json({ errors: { parent_id: ['That comment does not exist on this post'] } }, 422)
-      }
-      if ((await Comment.depthOf(parent)) >= MAX_DEPTH) {
-        return res.json({ errors: { parent_id: [`Replies can only nest ${MAX_DEPTH} levels deep`] } }, 422)
-      }
-      parent_id = Number(parent.id)
-    }
-
-    if (req.userId && !can(req.user, 'comment.create')) {
-      return res.json({ error: 'You do not have permission to comment.' }, 403)
-    }
-
-    // Check if moderation is enabled
-    const moderateComments = await Settings.getModerateComments()
-
-    // The spam checks. A moderator is exempt from all of them — they would
-    // only be marking their own words as spam to approve again — and any
-    // other signed-in commenter skips the bot checks but not the blocklist.
-    const ip = clientIp(req)
-    const settings = await commentSettings()
-    const verdict = can(req.user, 'comment.moderate')
-      ? { status: null, reason: null }
-      : assess({
-        submission: { content, name: author_name, email: author_email, ip },
-        honeypot: body[HONEYPOT_FIELD],
-        formToken: body.form_token,
-        postId,
-        blocklist: parseBlocklist(settings.comment_blocklist),
-        maxLinks: settings.comment_max_links,
-        trusted: !!req.userId
-      })
-
-    // Auto-approve if moderation is off or user is logged in — unless a check
-    // objected, which always wins.
-    const initialStatus: CommentStatus = verdict.status ?? (!moderateComments || !!req.userId ? 'approved' : 'pending')
-    const initialApproved = initialStatus === 'approved'
-
-    // A filter, so a spam check can reject a comment or force it into
-    // moderation before it is ever stored.
-    const creating = await guardWrite(HOOKS.COMMENT_CREATING, {
-      post_id: postId,
-      user_id: req.userId,
-      parent_id,
-      author_name: req.userId ? undefined : author_name,
-      author_email: req.userId ? undefined : author_email,
-      content,
-      approved: initialApproved,
-      status: initialStatus,
-      held_reason: verdict.reason,
-      author_ip: ip || null,
-      notify_replies: notifyReplies
-    }, { req }, { refused: 'Comment rejected.', showErrors: false })
-
-    // A public write: a listener that throws gets a generic refusal, never
-    // its own error message.
-    if (!creating.ok) return res.json({ error: creating.error }, creating.status)
-    const draft = creating.value
-
-    // Listeners written before `status` existed set `approved`. Whichever of
-    // the two a listener changed is the one it meant.
-    const finalStatus: CommentStatus = isCommentStatus(draft.status) && draft.status !== initialStatus
-      ? draft.status
-      : Boolean(draft.approved) !== initialApproved
-        ? (draft.approved ? 'approved' : 'pending')
-        : initialStatus
-
-    const comment = await Comment.create({ ...draft, status: finalStatus })
-
-    await hooks.fire(HOOKS.COMMENT_CREATED, { comment, userId: req.userId })
-
-    // After the row exists and the response is decided; never awaited.
-    if (finalStatus === 'pending') {
-      inBackground('moderation notice', () => notifyAwaitingModeration(comment, post))
-    }
-    if (finalStatus === 'approved' && parent_id) {
-      inBackground('reply notification', () => notifyParentOfReply(Number(comment.id)))
-    }
+    const outcome = await submitComment(req, parseInt(req.params.postId))
+    if (!outcome.ok) return res.json(outcome.body, outcome.status)
 
     res.json({
-      comment: submitted(comment),
-      message: finalStatus === 'approved' ? 'Comment posted.' : 'Your comment is awaiting moderation.'
+      comment: submitted(outcome.comment),
+      message: outcome.status === 'approved' ? 'Comment posted.' : 'Your comment is awaiting moderation.'
     }, 201)
   },
 
@@ -367,7 +228,7 @@ export const CommentController = {
         const comment = await Comment.find(id)
         if (!comment) continue
         await Comment.delete(id)
-        await hooks.fire(HOOKS.COMMENT_DELETED, { comment, userId: req.userId })
+        await hooks.fire(CMS_HOOKS.COMMENT_DELETED, { comment, userId: req.userId })
         deleted++
       }
       return res.json({ affected: deleted })
@@ -419,7 +280,7 @@ export const CommentController = {
 
     await Comment.delete(id)
 
-    await hooks.fire(HOOKS.COMMENT_DELETED, { comment, userId: req.userId })
+    await hooks.fire(CMS_HOOKS.COMMENT_DELETED, { comment, userId: req.userId })
 
     res.json({ message: 'Comment deleted' })
   },

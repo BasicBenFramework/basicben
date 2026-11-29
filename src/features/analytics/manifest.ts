@@ -1,9 +1,10 @@
 /**
  * Static facts about the analytics feature, for code that cannot boot the
  * server: the export and backup scripts, and the admin menu. Imports nothing,
- * so plain Node can load it (see src/helpers/export-data.ts for why).
+ * so plain Node can load it (see src/ops/export-data.ts for why).
  */
-import type { FeatureManifest } from '../../host/manifest.ts'
+
+import type { FeatureManifest } from '../../host/sdk.ts'
 
 const manifest: FeatureManifest = {
   name: 'analytics',

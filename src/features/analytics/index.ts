@@ -1,8 +1,7 @@
 /**
  * Cookieless page-view analytics, as a feature.
  *
- * Remove this folder and its lines in src/features.ts, src/client/features.ts
- * and src/features.manifest.ts, and the core runs without it. Its tables
+ * Delete this folder and run `node scripts/generate-features.js`, and the core runs without it. Its tables
  * (migration 036) stay, empty and harmless. How the counting works and what
  * it never stores: README.md.
  */
@@ -10,14 +9,10 @@
 import { createHash } from 'node:crypto'
 import { rateLimit } from '@basicbenframework/core/rate-limit'
 import { requireCapability } from '@basicbenframework/core/auth/permissions'
-import { auth } from '../../middleware/auth.ts'
-import { store, clientIp } from '../../middleware/rate-limits.ts'
-import { checks } from '../../helpers/site-settings.ts'
-import { check } from '../../helpers/health.ts'
-import type { Feature } from '../../host/index.ts'
-import type { Request } from '../../types/index.ts'
 import { AnalyticsController } from './controller.ts'
 import { purge } from './model.ts'
+import { auth, store, clientIp, checks, check } from '../../host/sdk.ts'
+import type { Feature, Request } from '../../host/sdk.ts'
 
 /**
  * Page-view hits from anyone (`POST /api/v1/analytics/hit`).

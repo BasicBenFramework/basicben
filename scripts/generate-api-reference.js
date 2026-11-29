@@ -2,8 +2,8 @@
 /**
  * Generate the consumer API reference from the source it documents.
  *
- * The Headless docs page listed the endpoints and said nothing about what came
- * back, so a consumer learned the response shape by reading
+ * The API reference page (now `/admin/api-reference`) listed the endpoints and
+ * said nothing about what came back, so a consumer learned the response shape by reading
  * `src/models/PublicContent.ts`. The obvious fix — write the field tables by
  * hand — makes the docs a second declaration of the same shape, and a second
  * declaration drifts. The entry-point list on the Testing page said nineteen
@@ -43,8 +43,10 @@ const TEMPLATE = ROOT
 const MODEL = join(TEMPLATE, 'src/models/PublicContent.ts')
 const ROUTES = join(TEMPLATE, 'src/routes/api/v1.ts')
 const CONTROLLER = join(TEMPLATE, 'src/controllers/PublicApiController.ts')
+// `page` and `per_page` are read by the shared paging helper.
+const PAGINATION = join(TEMPLATE, 'src/models/pagination.ts')
 
-const OUTPUT = join(TEMPLATE, 'src/client/pages/api-reference.ts')
+const OUTPUT = join(TEMPLATE, 'src/client/pages/admin/api-reference.ts')
 
 /** The shapes worth documenting, in the order a reader meets them. */
 const SHAPES = ['PublicPost', 'PublicPage', 'PublicAuthor', 'PublicCategory', 'PublicTag', 'PublicMedia']
@@ -352,7 +354,7 @@ export function generate() {
   assertNothingDocumentedIsDead(routes)
 
   const declared = Object.keys(PARAMS).sort()
-  const used = readQueryParams(readFileSync(CONTROLLER, 'utf-8'), model)
+  const used = readQueryParams(readFileSync(CONTROLLER, 'utf-8'), readFileSync(PAGINATION, 'utf-8'), model)
 
   if (declared.join() !== used.join()) {
     throw new Error(

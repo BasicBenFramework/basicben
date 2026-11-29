@@ -205,7 +205,7 @@ describe('structured data', () => {
 })
 
 describe('the admin shell', () => {
-  test('is noindex when the theme serves it, except the public SPA pages', async () => {
+  test('is noindex when the theme serves it: the SPA has no public pages', async () => {
     const dir = join(scratch, 'public')
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, 'index.html'), '<!doctype html><div id="root"></div>')
@@ -220,7 +220,7 @@ describe('the admin shell', () => {
       const login = await shell('/login', 'login')
       assert.strictEqual(login.headers['x-robots-tag'], 'noindex')
       const docs = await shell('/docs', 'docs')
-      assert.strictEqual(docs.headers['x-robots-tag'], undefined)
+      assert.strictEqual(docs.headers['x-robots-tag'], 'noindex')
     } finally {
       process.chdir(cwd)
     }

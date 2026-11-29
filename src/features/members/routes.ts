@@ -1,13 +1,11 @@
 import { requireCapability } from '@basicbenframework/core/auth/permissions'
 import { MemberController } from './MemberController.ts'
 import { MemberAdminController } from './MemberAdminController.ts'
-import { auth } from '../../middleware/auth.ts'
 import { requireMember } from './middleware.ts'
 import { memberMagicLinkLimit, memberVerifyLimit, memberAccountLimit, memberUnsubscribeLimit } from './rate-limits.ts'
-import { newslettersCronEndpoint } from './newsletter.ts'
-import { Post } from '../../models/Post.ts'
-import type { Router } from '../../host/index.ts'
-import type { Request } from '../../types/index.ts'
+import { newslettersCronEndpoint } from './newsletter-endpoints.ts'
+import { auth, Post } from '../../host/sdk.ts'
+import type { Router, Request } from '../../host/sdk.ts'
 
 /**
  * Members, newsletters, and their admin.

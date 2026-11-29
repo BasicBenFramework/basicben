@@ -14,7 +14,7 @@ import { join, dirname, resolve, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runCron, cronAuthorized } from '../src/host/cron.ts'
 import { registerFeatures, cronTaskList, featureHealthChecks, registeredFeatures } from '../src/host/index.ts'
-import { isKnownSetting, checks } from '../src/helpers/site-settings.ts'
+import { isKnownSetting, checks } from '../src/site/site-settings.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SRC = join(ROOT, 'src')

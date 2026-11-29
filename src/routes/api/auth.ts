@@ -3,11 +3,7 @@ import { AuthController } from '../../controllers/AuthController.ts'
 import { loginByAddress, loginByAccount, registerLimit } from '../../middleware/rate-limits.ts'
 import { PasswordResetController } from '../../controllers/PasswordResetController.ts'
 import { passwordResetLimit, tokenRedeemLimit } from '../../middleware/rate-limits.ts'
-
-interface Router {
-  post: (path: string, ...handlers: Function[]) => void
-  get: (path: string, ...handlers: Function[]) => void
-}
+import type { Router } from '../../host/index.ts'
 
 export default (router: Router) => {
   router.post('/api/auth/register', registerLimit, AuthController.register)

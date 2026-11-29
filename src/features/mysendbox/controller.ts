@@ -1,7 +1,7 @@
 import { getDb } from '@basicbenframework/core/db'
 import { isConfigured, webhookSecret, setting, client } from './config.ts'
 import { backfill, contactCounts } from './contacts.ts'
-import type { Request, Response } from '../../types/index.ts'
+import type { Request, Response } from '../../host/sdk.ts'
 
 export const MySendboxController = {
   /**
@@ -22,9 +22,16 @@ export const MySendboxController = {
     }
 
     const db = await getDb()
-    const problems = (await db
-      .all("SELECT member_id, state, last_error FROM mysendbox_contacts WHERE state IN ('refused', 'needs_consent') OR (state = 'dirty' AND attempts > 0) ORDER BY updated_at DESC LIMIT 20")
-      .catch(() => [])) as Array<{ member_id: number; state: string; last_error: string | null }>
+    // SQLite's all() returns rows synchronously (and throws synchronously), so
+    // it is awaited inside a try rather than chained with .catch().
+    let problems: Array<{ member_id: number; state: string; last_error: string | null }> = []
+    try {
+      problems = (await db.all(
+        "SELECT member_id, state, last_error FROM mysendbox_contacts WHERE state IN ('refused', 'needs_consent') OR (state = 'dirty' AND attempts > 0) ORDER BY updated_at DESC LIMIT 20"
+      )) as typeof problems
+    } catch {
+      problems = []
+    }
 
     res.json({
       configured,

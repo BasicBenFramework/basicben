@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { api } from '../../../helpers/api.ts'
+import { api } from '../../lib/api.ts'
 import AdminLayout from '../../layouts/AdminLayout.tsx'
 import { useT, ADMIN_LOCALES, applySiteLocale, slots } from '../../i18n/index.ts'
 import { Slot } from '../../host/index.ts'
@@ -27,7 +27,7 @@ interface SiteSettings {
   admin_locale: string
   code_injection_head: string
   code_injection_foot: string
-  // Configuration the environment can also set (helpers/config.ts).
+  // Configuration the environment can also set (site/config.ts).
   site_url: string
   disable_registration: string
   image_transform_url: string

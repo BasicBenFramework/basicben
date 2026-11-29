@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useAuth } from '@basicbenframework/core/client'
 import { can } from '@basicbenframework/core/auth/permissions'
-import { api } from '../../helpers/api.ts'
+import { api } from '../../client/lib/api.ts'
 import AdminLayout from '../../client/layouts/AdminLayout.tsx'
 import { useT, currentLocale, slots } from '../../client/i18n/index.ts'
 
@@ -104,15 +104,15 @@ export default function AdminAnalytics() {
       {data && (
         <>
           <div className="an-tiles">
-            <div className="admin-card an-tile">
+            <div className="admin-card">
               <div className="an-tile-label">{t('Page views')}</div>
               <div className="an-tile-value">{fmt(data.totals.views)}</div>
             </div>
-            <div className="admin-card an-tile">
+            <div className="admin-card">
               <div className="an-tile-label">{t('Daily visitors, summed')}</div>
               <div className="an-tile-value">{fmt(data.totals.visitors)}</div>
             </div>
-            <div className="admin-card an-tile">
+            <div className="admin-card">
               <div className="an-tile-label">{t('Views per day')}</div>
               <div className="an-tile-value">{fmt(Math.round(data.totals.views / data.days))}</div>
             </div>

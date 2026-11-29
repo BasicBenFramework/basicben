@@ -1,10 +1,7 @@
 import { AuthorController } from '../../controllers/AuthorController.ts'
 import { auth } from '../../middleware/auth.ts'
 import { requireCapability } from '@basicbenframework/core/auth/permissions'
-
-interface Router {
-  get: (path: string, ...handlers: Function[]) => void
-}
+import type { Router } from '../../host/index.ts'
 
 export default (router: Router) => {
   // The admin's author menu. Profiles for a reader come from /api/v1/authors,
