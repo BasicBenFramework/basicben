@@ -67,6 +67,9 @@ before(async () => {
   ;({ PublicContent } = await load('src/models/PublicContent.ts'))
   ;({ Settings } = await load('src/models/Settings.ts'))
   templates = await load('src/features/theme/templates.ts')
+  // The theme on, as a site listing it registers it: robots.txt asks it
+  // whether this host has pages.
+  await (await load('src/host/index.ts')).registerFeatures([(await load('src/features/theme/index.ts')).default])
 
   const user = await db.run("INSERT INTO users (name, email, password, role, email_verified, slug) VALUES ('Ada', 'ada@example.test', 'x', 'admin', 1, 'ada')")
   ids.user = Number(user.lastInsertRowid)

@@ -56,7 +56,6 @@ function preset(): Plugin {
         // these. The client half is presentation only; the server enforces.
         define: {
           __DISABLE_REGISTRATION__: JSON.stringify(process.env.DISABLE_REGISTRATION === 'true'),
-          __DISABLE_PUBLIC_SITE__: JSON.stringify(process.env.DISABLE_PUBLIC_SITE === 'true'),
           // The site's features, checked. The admin loads only these; the
           // server reads the same list from the same file at boot.
           __BASICBEN_FEATURES__: JSON.stringify(enabledFeatureNames(site.features))

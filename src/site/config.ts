@@ -58,7 +58,7 @@ export const CONFIG: ConfigEntry[] = [
   { env: 'SITE_NAME', setting: 'site_name', label: 'Site name', group: 'site' },
   { env: 'SITE_URL', setting: 'site_url', label: 'Site URL', group: 'site' },
   { env: 'DISABLE_REGISTRATION', setting: 'disable_registration', label: 'Registration closed', group: 'site' },
-  { env: 'PUBLIC_THEME', setting: 'public_theme', label: 'Public theme', group: 'site' },
+  { env: 'PUBLIC_THEME', setting: 'public_theme', label: 'Public site', group: 'site', feature: 'theme' },
 
   { env: 'IMAGE_TRANSFORM_URL', setting: 'image_transform_url', label: 'Image transform URL', group: 'media' },
 

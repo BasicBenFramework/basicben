@@ -403,6 +403,19 @@ case "$API_BODY" in
   *) fail "unknown API path returned non-JSON — the SPA fallback is shadowing the API" ;;
 esac
 
+# Headless is a setting: a new site has no theme on, says so, and keeps
+# crawlers off a host that has only the admin and the API.
+SITE_JSON="$(curl -s "http://localhost:$PORT/api/site")"
+case "$SITE_JSON" in
+  *'"public_site":{"mode":"headless"'*) pass "a new site is headless, and /api/site says so" ;;
+  *) fail "GET /api/site does not report a headless public site: $SITE_JSON" ;;
+esac
+ROBOTS="$(curl -s "http://localhost:$PORT/robots.txt")"
+case "$ROBOTS" in
+  *'Disallow: /'$'\n'*) pass "robots.txt disallows a headless host" ;;
+  *) fail "robots.txt on a headless site: $ROBOTS" ;;
+esac
+
 ASSET_CODE="$(status /assets/definitely-missing.js)"
 [ "$ASSET_CODE" = "404" ] || fail "missing asset returned $ASSET_CODE, expected 404"
 pass "missing assets still 404"

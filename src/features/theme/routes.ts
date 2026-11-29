@@ -1,7 +1,7 @@
 import { hooks, HOOKS } from '@basicbenframework/core/hooks'
 import { ThemeController, themeEnabled } from './ThemeController.ts'
 import { OEmbedController } from './OEmbedController.ts'
-import { publicApiLimit, publishDueOpportunistically } from '../../host/sdk.ts'
+import { publicApiLimit, publishDueOpportunistically, publicSiteLocked } from '../../host/sdk.ts'
 import type { Router } from '../../host/sdk.ts'
 
 /**
@@ -17,10 +17,12 @@ import type { Router } from '../../host/sdk.ts'
  * controller, theme on or off.
  *
  * With DISABLE_PUBLIC_SITE nothing is registered, for the same reason the
- * feeds are not: there is no public site to render or to embed.
+ * feeds are not: there is no public site to render or to embed. Otherwise the
+ * routes are always mounted and ask themeEnabled() per request, so turning
+ * the setting on or off needs no redeploy.
  */
 export function themeRoutes(router: Router): void {
-  if (process.env.DISABLE_PUBLIC_SITE === 'true') return
+  if (publicSiteLocked()) return
 
   // oEmbed answers whether or not the theme renders pages: a headless front
   // end serving the same paths (SITE_URL) is still "this site".

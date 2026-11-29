@@ -17,6 +17,12 @@ export interface SiteBrand {
   /** Settings → Language & Time → Admin language, or null for none set. */
   admin_locale: string | null
   registration_open: boolean
+  /**
+   * Whether there is a public site: `theme` (this app renders it), `headless`
+   * (a front end elsewhere does) or `off` (DISABLE_PUBLIC_SITE). `url` is
+   * where "View site" goes, or null for nowhere.
+   */
+  public_site?: { mode: 'theme' | 'headless' | 'off'; url: string | null; locked: boolean }
 }
 
 let pending: Promise<SiteBrand | null> | null = null

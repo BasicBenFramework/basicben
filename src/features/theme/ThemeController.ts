@@ -2,16 +2,16 @@ import { readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { strongEtag, conditional } from '@basicbenframework/core/etag'
 import { renderListing, renderEntry, renderPage, renderNotFound, pathOf, listingPath, type ThemeContext } from './templates.ts'
-import { PublicContent, Settings, ContentType, Taxonomy, Menu, Redirect, normalizeRedirectSource, RESERVED_ROUTE_SEGMENTS, POST_ROUTE_BASE } from '../../host/sdk.ts'
+import { PublicContent, Settings, configValue, refreshConfig, publicSiteLocked, ContentType, Taxonomy, Menu, Redirect, normalizeRedirectSource, RESERVED_ROUTE_SEGMENTS, POST_ROUTE_BASE } from '../../host/sdk.ts'
 import type { ContentTypeRecord, Request, Response } from '../../host/sdk.ts'
 
 /**
  * The reference public site, rendered on the server.
  *
- * Off unless `PUBLIC_THEME=ssr` is set or the `public_theme` setting is `ssr`
- * (`PUBLIC_THEME=off` forces it off whatever the setting says). While it is
- * off, every route here answers exactly as the SPA fallback would, so
- * registering the routes changes nothing for a site that has not opted in.
+ * Off unless Settings → Public site says "Built-in theme" (`public_theme` =
+ * `ssr`), or PUBLIC_THEME=ssr. While it is off — a headless site — every route
+ * here answers exactly as the SPA fallback would, so registering the routes
+ * changes nothing for a site that has not opted in.
  *
  * Every read goes through `PublicContent` — the functions behind
  * `/api/v1` — so what a visitor may see is decided in one place for the API
@@ -21,30 +21,19 @@ import type { ContentTypeRecord, Request, Response } from '../../host/sdk.ts'
 /** How long a shared cache may reuse a page: the content API's own figure. */
 const MAX_AGE_SECONDS = 60
 
-/** How long a decision about whether the theme is on is reused, per instance. */
-const ENABLED_TTL_MS = 30_000
-let enabledCache: { value: boolean; at: number } | null = null
-
+/**
+ * Whether the theme renders the public site: Settings → Public site, or
+ * PUBLIC_THEME (`ssr` or `off`) when the environment sets it, and never under
+ * DISABLE_PUBLIC_SITE.
+ *
+ * Read from the configuration snapshot (site/config.ts), which a save in the
+ * admin refreshes at once on that instance and every other instance reloads
+ * within 30 seconds. The refresh is throttled, so asking costs nothing.
+ */
 export async function themeEnabled(): Promise<boolean> {
-  if (process.env.DISABLE_PUBLIC_SITE === 'true') return false
-  if (process.env.PUBLIC_THEME === 'ssr') return true
-  if (process.env.PUBLIC_THEME === 'off') return false
-
-  if (enabledCache && Date.now() - enabledCache.at < ENABLED_TTL_MS) return enabledCache.value
-
-  let value = false
-  try {
-    value = (await Settings.get('public_theme')) === 'ssr'
-  } catch {
-    value = false
-  }
-  enabledCache = { value, at: Date.now() }
-  return value
-}
-
-/** For tests and for the settings screen: forget the cached decision. */
-export function resetThemeCache(): void {
-  enabledCache = null
+  if (publicSiteLocked()) return false
+  await refreshConfig()
+  return configValue('PUBLIC_THEME') === 'ssr'
 }
 
 /**

@@ -2,6 +2,7 @@ import { Settings } from '../models/Settings.ts'
 import { validateSettings, isKnownSetting, isSecretDefinition } from '../site/site-settings.ts'
 import { siteUrl } from '../site/site.ts'
 import { describeConfig, lockedBy, refreshConfig, registrationOpen } from '../site/config.ts'
+import { publicSiteMode, publicSiteLink, publicSiteLocked } from '../site/public-site.ts'
 import { encryptSecret } from '../site/secrets.ts'
 import { isSecretSetting } from '../ops/export-data.ts'
 import type { Request, Response } from '../types/index.ts'
@@ -155,12 +156,13 @@ export const SettingsController = {
    * sign-in page is shown to people who are not signed in yet.
    */
   async getSiteInfo(req: Request, res: Response) {
-    const [siteName, siteDescription, info, tagline, adminLocale] = await Promise.all([
+    const [siteName, siteDescription, info, tagline, adminLocale, mode] = await Promise.all([
       Settings.getSiteName(),
       Settings.getSiteDescription(),
       Settings.siteInfo(),
       Settings.get('login_tagline'),
-      Settings.get('admin_locale')
+      Settings.get('admin_locale'),
+      publicSiteMode()
     ])
     res.json({
       site_name: siteName,
@@ -172,7 +174,15 @@ export const SettingsController = {
       // The language of the sign-in pages, which have no session to ask.
       admin_locale: adminLocale || null,
       // For the sign-up links: DISABLE_REGISTRATION or the setting.
-      registration_open: registrationOpen()
+      registration_open: registrationOpen(),
+      // Whether there is a public site and where: `theme` (this app renders
+      // it), `headless` (a front end elsewhere does) or `off`
+      // (DISABLE_PUBLIC_SITE). `url` is what "View site" opens, or null.
+      public_site: {
+        mode,
+        url: await publicSiteLink(mode),
+        locked: publicSiteLocked()
+      }
     })
   },
 

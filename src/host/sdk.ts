@@ -32,7 +32,8 @@ export { store, clientIp, addressIn, emailSendLimiter, publicApiLimit } from '..
 
 // --- The site: configuration, settings, URLs, mail ----------------------------
 
-export { configValue } from '../site/config.ts'
+export { configValue, refreshConfig } from '../site/config.ts'
+export { publicSiteLocked } from '../site/public-site.ts'
 export { checks, type SettingDefinition } from '../site/site-settings.ts'
 export { siteUrl, appUrl } from '../site/site.ts'
 /** The site's mail/ first, then the CMS's. */

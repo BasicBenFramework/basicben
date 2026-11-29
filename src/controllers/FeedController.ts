@@ -1,4 +1,5 @@
 import { getDb } from '@basicbenframework/core/db'
+import { publicSiteMode } from '../site/public-site.ts'
 import { Settings } from '../models/Settings.ts'
 import { livePost, livePage, parseStoredTimestamp } from '../models/visibility.ts'
 import { siteUrl } from '../site/site.ts'
@@ -270,6 +271,9 @@ ${urls.join('\n')}
    * added, since a hand-written file that forgets it costs the site its
    * sitemap discovery for no gain.
    *
+   * On a headless site (Settings → Public site off) this host has no pages,
+   * so it disallows everything.
+   *
    * `/admin` is matched exactly and as a folder: a bare `Disallow: /admin`
    * is a prefix, and would also hide a page whose slug starts with "admin".
    */
@@ -282,6 +286,11 @@ ${urls.join('\n')}
     if (typeof custom === 'string' && custom.trim()) {
       body = custom.trim()
       if (!/^\s*sitemap\s*:/im.test(body)) body += `\n\n${sitemap}`
+    } else if ((await publicSiteMode()) === 'headless') {
+      // Headless: the pages are the front end's, at SITE_URL, and this host
+      // serves only the admin and the API. Nothing here is for a search
+      // engine. The sitemap still names the front end's pages.
+      body = ['User-agent: *', 'Disallow: /', '', sitemap].join('\n')
     } else {
       body = [
         'User-agent: *',

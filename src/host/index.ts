@@ -16,6 +16,7 @@ import { defineSettings, type SettingDefinition } from '../site/site-settings.ts
 import type { HealthCheck } from '../ops/health.ts'
 import { setAccessPolicy, type AccessPolicy, type Viewer } from '../services/access.ts'
 import { allowPostColumns } from '../models/Post.ts'
+import { setPublicSiteRenderer } from '../site/public-site.ts'
 import { manifestsFor } from './enabled.ts'
 import type { FeatureManifest } from './manifest.ts'
 
@@ -71,6 +72,13 @@ export interface Host {
      * filter puts them in the data; nothing else does.
      */
     postColumns(names: string[]): void
+  }
+  publicSite: {
+    /**
+     * Become the feature that renders the public site. `enabled` says whether
+     * it does right now; while it says no, the site is headless. One per site.
+     */
+    renderer(enabled: () => Promise<boolean>): void
   }
 }
 
@@ -128,6 +136,11 @@ function hostFor(feature: string): Host {
     content: {
       postColumns(names) {
         allowPostColumns(names)
+      }
+    },
+    publicSite: {
+      renderer(enabled) {
+        setPublicSiteRenderer(enabled)
       }
     }
   }

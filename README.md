@@ -7,12 +7,14 @@ The CMS is a package, `@basicbenframework/cms`. A site installs it and keeps
 only its own configuration and deploy files:
 
 ```bash
-npx @basicbenframework/create my-site    # --headless for no public theme
+npx @basicbenframework/create my-site
 cd my-site && npm install && npm run migrate && npm run dev
 ```
 
-Updating a site is `npm install @basicbenframework/cms@latest` and
-`npm run migrate`. What a site holds is in [site/README.md](site/README.md).
+Headless or not is a setting, **Settings → Public site**, not a way of
+setting a site up: every site deploys the same way, starts headless, and can
+turn the built-in theme on or off at any time. Updating a site is
+`npm install @basicbenframework/cms@latest` and `npm run migrate`. What a site holds is in [site/README.md](site/README.md).
 
 ## This repository
 
@@ -158,7 +160,9 @@ Everything the browser app has is the admin: the sign-in pages (`/login`,
 `/register`, password reset, invitations) and the screens under `/admin`.
 There are no public pages in it. A public site is the theme feature's, which
 renders on the server — `/` included, when it is on — or your own front end
-on the headless API. Without the theme, `/` is the dashboard behind sign-in.
+on the headless API. Which one is Settings → Public site; the admin's "View
+site" follows it (`public_site` in `GET /api/site`). Headless, `/` is the
+dashboard behind sign-in and robots.txt disallows the whole host.
 The old demo app's paths redirect: `/posts…` to `/admin/posts…`, `/profile`
 to `/admin/profile`, `/docs/headless` to `/admin/api-reference`.
 

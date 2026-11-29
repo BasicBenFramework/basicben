@@ -1,5 +1,5 @@
 /**
- * The site template's two Vercel files, and what their functions carry.
+ * The site template's Vercel file, and what its function carries.
  *
  * Vercel ships a function with only the files its tracer can reach from
  * `api/index.js` by following imports. Files read at runtime are not reached:
@@ -14,10 +14,12 @@
  *   no CORS allowlist, console mail. Nothing errors.
  * - `mail/` and `db/migrations/`: the site's overrides and its own migrations.
  *
- * So both files name all of them in `includeFiles`.
+ * So the file names all of them in `includeFiles`.
  *
- * - `vercel.json` (the theme on): every path the SPA does not own goes to the
- *   function, so the theme's /:slug pages are served. The theme answers the
+ * There is one file, for a site with the theme on or off: whether this app
+ * renders the public site is a setting (Settings → Public site), so the deploy
+ * cannot depend on it. Every path the SPA does not own goes to the
+ * function, so the theme's /:slug pages are served when it is on. The theme answers the
  *   rest with the app shell, read from dist/client/index.html, so that ships
  *   with the function too.
  *
@@ -28,10 +30,8 @@
  *   and the SPA's own paths are rewritten to /app.html. `/` reaches the
  *   function, which renders the theme's home, or serves the shell when the
  *   theme is off.
- * - `vercel.headless.json`: only the API, feeds, sitemap, robots and oEmbed
- *   reach the function, and everything else gets the SPA.
  *
- * Both cache /assets/ for a year: Vite names those files after their content,
+ * It caches /assets/ for a year: Vite names those files after their content,
  * and Vercel otherwise serves them with max-age=0, so every load re-checked
  * each one. HTML keeps Vercel's default, revalidated, so a deploy shows at once.
  */
@@ -44,7 +44,7 @@ import { join } from 'node:path'
 const ROOT = join(import.meta.dirname, '..')
 const SITE = join(ROOT, 'site')
 const read = (path) => readFileSync(join(ROOT, path), 'utf-8')
-const variants = ['vercel.json', 'vercel.headless.json'].map((name) => [name, JSON.parse(readFileSync(join(SITE, name), 'utf-8'))])
+const variants = ['vercel.json'].map((name) => [name, JSON.parse(readFileSync(join(SITE, name), 'utf-8'))])
 
 for (const [name, vercel] of variants) {
   test(`${name}: built assets are cached for a year, and nothing else is`, () => {
@@ -71,7 +71,7 @@ for (const [name, vercel] of variants) {
   })
 }
 
-test('the theme variant serves everything the SPA does not own, and ships the shell', async () => {
+test('vercel.json serves everything the SPA does not own, and ships the shell', async () => {
   const [, vercel] = variants[0]
   assert.match(vercel.functions['api/index.js'].includeFiles, /dist\/client\/index\.html/)
   assert.deepStrictEqual(vercel.rewrites.at(-1), { source: '/(.*)', destination: '/api/index' })
@@ -83,7 +83,7 @@ test('the theme variant serves everything the SPA does not own, and ships the sh
   assert.deepStrictEqual(routed.sort(), segments.sort())
 })
 
-test("the theme variant's static output has no index.html, so / reaches the function", () => {
+test("vercel.json's static output has no index.html, so / reaches the function", () => {
   const [, vercel] = variants[0]
   const out = vercel.outputDirectory
   assert.notStrictEqual(out, 'dist/client', 'dist/client holds index.html, which Vercel would serve for /')
@@ -98,10 +98,8 @@ test("the theme variant's static output has no index.html, so / reaches the func
   for (const rewrite of toStatic) assert.strictEqual(rewrite.destination, '/app.html')
 })
 
-test('the headless variant sends only the API and its documents to the function', () => {
-  const [, vercel] = variants[1]
-  assert.deepStrictEqual(vercel.rewrites.at(-1), { source: '/(.*)', destination: '/index.html' })
-  assert.ok(vercel.rewrites.some((r) => r.source === '/api/(.*)'))
+test('there is one Vercel file: headless is a setting, not a deploy variant', () => {
+  assert.ok(!existsSync(join(SITE, 'vercel.headless.json')))
 })
 
 test("the server's imports lead the tracer to the CMS's migrations and mail", () => {

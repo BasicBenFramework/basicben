@@ -10,8 +10,7 @@ vite.config.ts        plugins: [cms()]
 src/server/index.ts   the CMS's server
 src/main.ts           the CMS's admin
 index.html            title and favicon
-vercel.json           Vercel, with the public theme on
-vercel.headless.json  Vercel, API and admin only (rename to vercel.json)
+vercel.json           Vercel, headless or with the theme
 api/index.js          the Vercel function
 mail/                 optional: a file here replaces the CMS's of that name
 db/migrations/        optional: the site's own, from `basicben make:migration`
@@ -25,6 +24,14 @@ npm install
 npm run migrate
 npm run dev
 ```
+
+## Headless or not
+
+A setting, not a way of setting up: **Settings → Public site**. Headless (the
+default) leaves the pages to a front end elsewhere that reads the content API;
+the built-in theme has this app render them. Feeds and the sitemap answer
+either way. `DISABLE_PUBLIC_SITE=true` locks it off, feeds and sitemap
+included.
 
 ## Features
 

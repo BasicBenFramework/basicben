@@ -4,6 +4,7 @@ import AdminLayout from '../../layouts/AdminLayout.tsx'
 import type { Post, Page } from '../../../types/index.ts'
 import { Link } from '../../components/Link.tsx'
 import { useT } from '../../i18n/index.ts'
+import { useSite } from '../../hooks/useSite.ts'
 
 /**
  * A count the signed-in account is allowed to see, or `null` because it is not.
@@ -35,6 +36,7 @@ const settle = <T,>(request: Promise<T>): Promise<T | null> =>
 
 export default function AdminDashboard() {
   const { t, locale } = useT()
+  const viewSite = useSite()?.public_site?.url ?? null
   const [stats, setStats] = useState<Stats | null>(null)
   const [recentPosts, setRecentPosts] = useState<Post[]>([])
   const [loading, setLoading] = useState(true)
@@ -105,9 +107,10 @@ export default function AdminDashboard() {
     { href: '/admin/media', label: t('Upload Media'), sub: t('Images and files for posts and pages') },
     { href: '/admin/settings', label: t('Settings'), sub: t('Site name, reading and comments') },
     { href: 'https://basicben.com/docs', label: t('Documentation'), sub: 'basicben.com/docs', external: true },
-    // A real page load in a new tab: the public site is the server's, and in
-    // this app `/` is the dashboard. None at all without a public site.
-    ...(__DISABLE_PUBLIC_SITE__ ? [] : [{ href: '/', label: t('View Site'), sub: t('Open the public site'), external: true }])
+    // A real page load in a new tab: the public site is the server's (or a
+    // front end's, on a headless site), and in this app `/` is the dashboard.
+    // None at all when there is no public site to open.
+    ...(viewSite ? [{ href: viewSite, label: t('View Site'), sub: t('Open the public site'), external: true }] : [])
   ]
 
   return (

@@ -7,7 +7,7 @@
  * or a client that drops a route the server still advertises in a sitemap. Both
  * halves are asserted here.
  *
- * The client half is a build-time constant, so it cannot be exercised by
+ * Registration's client half is a build-time constant, so it cannot be exercised by
  * calling anything — it is checked by reading the source, which is weaker than
  * a runtime test and stronger than nothing. The server half is real logic and
  * is tested as such.
@@ -23,20 +23,24 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (path) => readFileSync(join(ROOT, path), 'utf-8')
 
 describe('the flags reach both halves of the app', () => {
-  test('one environment variable each, not one per side', () => {
+  test('one environment variable for registration, not one per side', () => {
     const vite = read('src/vite.ts')
 
     // Two names for one switch is how a site ends up hiding registration in
     // the UI while still accepting it over the API.
     assert.match(vite, /__DISABLE_REGISTRATION__:\s*JSON\.stringify\(process\.env\.DISABLE_REGISTRATION === 'true'\)/)
-    assert.match(vite, /__DISABLE_PUBLIC_SITE__:\s*JSON\.stringify\(process\.env\.DISABLE_PUBLIC_SITE === 'true'\)/)
   })
 
-  test('both are declared for TypeScript', () => {
-    const types = read('vite-env.d.ts')
+  test('whether there is a public site is not compiled in: it is a setting', () => {
+    // Headless is Settings → Public site, so the admin asks the server
+    // (public_site in GET /api/site) rather than reading a build constant.
+    assert.doesNotMatch(read('src/vite.ts'), /__DISABLE_PUBLIC_SITE__/)
+    assert.doesNotMatch(read('vite-env.d.ts'), /__DISABLE_PUBLIC_SITE__/)
+    assert.match(read('src/controllers/SettingsController.ts'), /public_site:/)
+  })
 
-    assert.match(types, /declare const __DISABLE_REGISTRATION__: boolean/)
-    assert.match(types, /declare const __DISABLE_PUBLIC_SITE__: boolean/)
+  test('registration is declared for TypeScript', () => {
+    assert.match(read('vite-env.d.ts'), /declare const __DISABLE_REGISTRATION__: boolean/)
   })
 
   test('both are documented, commented out so the default is the full app', () => {
@@ -122,7 +126,8 @@ describe('DISABLE_PUBLIC_SITE', () => {
 
     // Registering them and returning 404 from the controller would still
     // advertise them in a HEAD request and still cost a database call.
-    assert.match(routes, /process\.env\.DISABLE_PUBLIC_SITE === 'true'\) return/)
+    assert.match(routes, /if \(publicSiteLocked\(\)\) return/)
+    assert.match(read('src/site/public-site.ts'), /process\.env\.DISABLE_PUBLIC_SITE === 'true'/)
   })
 
   test('the content API is untouched by it', () => {
@@ -210,7 +215,7 @@ describe('DISABLE_PUBLIC_SITE', () => {
       for (const dead of ["'/docs'", "'/feed'", "'/posts'"]) {
         assert.ok(!source.includes(dead), `${file} links to ${dead}, which is gone`)
       }
-      assert.match(source, /__DISABLE_PUBLIC_SITE__/, `${file} offers the public site without checking there is one`)
+      assert.match(source, /public_site\?\.url/, `${file} offers the public site without asking the server where it is`)
     }
   })
 })

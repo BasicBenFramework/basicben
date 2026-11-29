@@ -147,6 +147,11 @@ export default function AdminLayout({ children, title, description, actions }: A
   // The site's name, logo and icon, and its accent colour for --accent
   // (Settings → Site Identity). Built-in colours until it sets one.
   const site = useSite()
+  // The public site, when there is one: `/` when this app renders it, the
+  // front end's address on a headless site. From the server, so flipping
+  // Settings → Public site needs no rebuild. A new tab and a real request,
+  // not a route change: in this app `/` is the dashboard.
+  const viewSite = site?.public_site?.url ?? null
   useBrandDocument(site)
   useNoindex()
   const siteName = site?.site_name || 'BasicBen'
@@ -197,10 +202,6 @@ export default function AdminLayout({ children, title, description, actions }: A
         </nav>
 
         <div className="admin-sidebar-footer">
-          {/* There is no site to view without a public one. A new tab and a
-              real request, not a route change: the public site is the
-              server's (the theme feature renders `/`), and in this app `/`
-              is the dashboard. */}
           {/* The content API's reference, for whoever builds a front end on
               it. Not in the menu, which is the server's list of screens. */}
           <Link
@@ -211,8 +212,8 @@ export default function AdminLayout({ children, title, description, actions }: A
             <AdminIcon path="/admin/api-reference" />
             {sidebarOpen && <span className="admin-nav-label">{t('API reference')}</span>}
           </Link>
-          {!__DISABLE_PUBLIC_SITE__ && (
-            <Link href="/" target="_blank" rel="noopener" className="admin-nav-item" title={sidebarOpen ? undefined : t('View site')}>
+          {viewSite && (
+            <Link href={viewSite} target="_blank" rel="noopener" className="admin-nav-item" title={sidebarOpen ? undefined : t('View site')}>
               <AdminIcon name="site" />
               {sidebarOpen && <span className="admin-nav-label">{t('View site')}</span>}
             </Link>

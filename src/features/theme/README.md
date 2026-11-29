@@ -2,9 +2,15 @@
 
 The reference public site, rendered on the server, and the oEmbed provider.
 
-Off by default. Turn it on with **Settings → Public site** (`public_theme` =
-`ssr`) or `PUBLIC_THEME=ssr`; `PUBLIC_THEME=off` forces it off whatever the
-setting says. With `DISABLE_PUBLIC_SITE=true` none of its routes exist.
+Off by default, which is what headless means: **Settings → Public site**
+(`public_theme` = `ssr`) turns it on and off at run time, with no redeploy —
+every site keeps `theme` in its features and the one `vercel.json`.
+`PUBLIC_THEME=ssr` or `off` pins it from the environment. With
+`DISABLE_PUBLIC_SITE=true` none of its routes exist.
+
+It registers itself as the site's public renderer (`host.publicSite`), which
+is how the core knows whether this host has pages: robots.txt, the admin's
+"View site" link and `public_site` in `GET /api/site` all ask it.
 
 It serves the home page, posts at `/blog/:slug`, pages and custom types at
 their route bases, category, tag, author and taxonomy archives, and

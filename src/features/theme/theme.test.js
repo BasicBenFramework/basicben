@@ -184,11 +184,11 @@ describe('oEmbed', () => {
 describe('wiring', () => {
   test('the theme routes are gated by DISABLE_PUBLIC_SITE and never shadow the API, admin, feeds or assets', () => {
     const routes = read(`${FEATURE}/routes.ts`)
-    assert.match(routes, /DISABLE_PUBLIC_SITE/)
+    assert.match(routes, /publicSiteLocked\(\)/)
     assert.match(routes, /\/oembed/)
 
     const controller = read(`${FEATURE}/ThemeController.ts`)
-    assert.match(controller, /DISABLE_PUBLIC_SITE/)
+    assert.match(controller, /publicSiteLocked\(\)/)
     for (const segment of ['admin', 'login']) assert.ok(controller.includes(`'${segment}'`), segment)
     assert.match(controller, /\/api\//)
 
