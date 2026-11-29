@@ -180,20 +180,26 @@ pages and kept in the browser.
 
 ### Vercel
 
-`vercel.json` and `api/index.js` are the whole of it. BasicBen is a long-running
-`node:http` server and Vercel invokes a handler per request, so the handler
-bridges them: `app.server` is a real `http.Server`, and that class dispatches by
-emitting `request` — handing it Vercel's `req`/`res` runs the identical
-middleware chain, router and error handler. Nothing is re-implemented, and local
-and production execute the same code. `src/server/index.ts` skips its own
-`listen()` when `VERCEL` is set.
+`vercel.json` and `api/index.js` are the whole of it. Vercel invokes a handler
+per request and gives the function no port, so `api/index.js` says so before it
+imports the server — `declareServerless('vercel')` from
+`@basicbenframework/cms/platform` — and the server then skips `listen()` and
+its in-process cron interval. Each request goes to `app.handle(req, res)`, the
+same middleware chain, router and error handler a listening server runs.
+Background work (comment mail, newsletter batches, contact syncs) is handed to
+Vercel's `waitUntil`, so the function stays up until it settles.
+
+The same three lines are the start of any other serverless entry: declare,
+import the built server, call `app.handle`. An `api/index.js` from before 0.16
+(`app.server.emit('request', req, res)`) keeps working; it is recognised by
+`VERCEL` until a later release.
 
 Two things that catch people out:
 
 - **`/feed.xml`, `/feed.json` and `/sitemap.xml` are server-rendered** and live
   outside `/api`. A rewrite covering only `/api/*` 404s all three, and the admin
   UI still looks fine, so it is easy to miss.
-- **Built assets are cached for a year.** Both templates send
+- **Built assets are cached for a year.** The template sends
   `Cache-Control: public, max-age=31536000, immutable` for `/assets/*`, whose
   file names change with their content. Without it Vercel serves them with
   `max-age=0`, so every admin load re-checks each file. Keep the rule if you

@@ -1,33 +1,40 @@
 /**
  * The Vercel entry point.
  *
- * BasicBen is a long-running `node:http` server: `createApp` builds a real
- * `http.Server` and you call `listen()` on it. Vercel's model is the opposite —
- * one handler invocation per request, with no socket to bind. Bridging the two
- * is the whole job of this file.
+ * Vercel invokes a handler per request and gives the function no port to
+ * bind, so this file declares as much before the server is imported — the
+ * server then skips `listen()` and its in-process cron interval — and hands
+ * each request to `app.handle`, the same middleware chain, router and error
+ * handler that a listening server runs. Vercel passes Node's own
+ * IncomingMessage and ServerResponse, which is what `handle` takes.
  *
- * It works because `app.server` is a genuine `http.Server`, and that class
- * dispatches by emitting `request`. Vercel hands us Node's own `IncomingMessage`
- * and `ServerResponse`, which is exactly what the server's own listener would
- * have received, so emitting the event runs the identical middleware chain,
- * router and error handler. Nothing is re-implemented and nothing forks: local
- * development and production execute the same code by the same path.
+ * Background work (a comment notification, a newsletter batch, a contact
+ * sync) is handed to Vercel's `waitUntil`, so the function stays alive until
+ * it settles instead of being frozen once the response is sent. Vercel puts
+ * the per-request context, `waitUntil` included, on a registered symbol;
+ * `@vercel/functions` reads the same one. Without it the work simply runs.
  *
- * The import is the *built* server rather than the TypeScript source. Vite has
- * already resolved every route, controller and model into one module, so the
- * function bundle does not have to reproduce the project's build. `dist/` is
- * produced by `buildCommand` before functions are bundled.
+ * The server import is the *built* one, after the declaration, hence dynamic.
+ * Vite has already resolved every route, controller and model into one module,
+ * so the function bundle does not have to reproduce the project's build.
+ * `dist/` is produced by `buildCommand` before functions are bundled.
  */
 
-import app from '../dist/server/index.js'
+import { declareServerless } from '@basicbenframework/cms/platform'
+import { runWithWaitUntil } from '@basicbenframework/core/server'
+
+declareServerless('vercel')
+
+const { default: app } = await import('../dist/server/index.js')
+
+const VERCEL_CONTEXT = Symbol.for('@vercel/request-context')
 
 /**
  * @param {import('node:http').IncomingMessage} req
  * @param {import('node:http').ServerResponse} res
  */
 export default function handler(req, res) {
-  // Synchronous: `emit` runs the listener inline and the framework's own
-  // handler owns the response from here, including errors. Awaiting anything
-  // would return before the response is written and cut the request off.
-  app.server.emit('request', req, res)
+  const waitUntil = globalThis[VERCEL_CONTEXT]?.get?.()?.waitUntil
+  // handle() never rejects, and owns the response from here, errors included.
+  return runWithWaitUntil(waitUntil, () => app.handle(req, res))
 }

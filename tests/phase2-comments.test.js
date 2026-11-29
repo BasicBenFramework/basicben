@@ -13,7 +13,7 @@ import { test, describe, before } from 'node:test'
 import assert from 'node:assert'
 import { readFileSync, existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (path) => readFileSync(join(ROOT, path), 'utf-8')
@@ -277,8 +277,18 @@ describe('mail', () => {
     assert.doesNotMatch(controller, /await notify(AwaitingModeration|ParentOfReply)/)
   })
 
-  test('a failure is logged, never thrown', () => {
-    assert.match(read('src/services/background.ts'), /\.catch\(\(err\) => console\.error\(`\[\$\{label\}\] failed:`/)
+  test('a failure is logged, never thrown', async () => {
+    // Core's runner (core 0.12): it logs, and hands the job to waitUntil.
+    const { inBackground } = await import(pathToFileURL(join(ROOT, 'src/services/background.ts')).href)
+    const logged = []
+    const original = console.error
+    console.error = (...args) => logged.push(args.join(' '))
+    try {
+      await inBackground('mail', async () => { throw new Error('provider down') })
+    } finally {
+      console.error = original
+    }
+    assert.deepStrictEqual(logged, ['[mail] failed: provider down'])
   })
 
   test('replies are mailed only to those who opted in, once', () => {

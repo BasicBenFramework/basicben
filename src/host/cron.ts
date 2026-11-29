@@ -18,6 +18,7 @@ import { recordHeartbeat, readHeartbeats } from '../ops/heartbeat.ts'
 import { cronTaskList, type CronTask } from './index.ts'
 import type { Request, Response } from '../types/index.ts'
 import { refreshConfig } from '../site/config.ts'
+import { isServerlessProcess } from '../server/platform.ts'
 
 export interface TickResult {
   ran: Record<string, unknown>
@@ -98,7 +99,7 @@ let interval: ReturnType<typeof setInterval> | null = null
 
 /** The in-process tick, for a long-running server. Not on serverless, where nothing outlives the request. */
 export function startCronInterval(everyMs = 60_000): void {
-  if (interval || process.env.VERCEL) return
+  if (interval || isServerlessProcess()) return
   const tick = () => runCron().catch((err) => console.error('[cron]', short(err)))
   interval = setInterval(tick, everyMs)
   interval.unref?.()

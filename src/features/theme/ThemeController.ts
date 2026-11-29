@@ -1,8 +1,6 @@
-import { readFileSync, statSync } from 'node:fs'
-import { join, resolve } from 'node:path'
 import { strongEtag, conditional } from '@basicbenframework/core/etag'
 import { renderListing, renderEntry, renderPage, renderNotFound, pathOf, listingPath, type ThemeContext } from './templates.ts'
-import { PublicContent, Settings, configValue, refreshConfig, publicSiteLocked, ContentType, Taxonomy, Menu, Redirect, normalizeRedirectSource, RESERVED_ROUTE_SEGMENTS, POST_ROUTE_BASE } from '../../host/sdk.ts'
+import { PublicContent, Settings, configValue, refreshConfig, publicSiteLocked, readAppShell, ContentType, Taxonomy, Menu, Redirect, normalizeRedirectSource, RESERVED_ROUTE_SEGMENTS, POST_ROUTE_BASE } from '../../host/sdk.ts'
 import type { ContentTypeRecord, Request, Response } from '../../host/sdk.ts'
 
 /**
@@ -49,31 +47,26 @@ const SPA_SEGMENTS = new Set([
 ])
 
 /** The SPA's index.html, as the framework's own fallback would serve it. */
-function sendAppShell(req: Request, res: Response): void {
+async function sendAppShell(req: Request, res: Response): Promise<void> {
   // The framework's fallback answers these with a JSON 404 rather than the
   // shell — an API path or a missing asset must not receive HTML — so these
   // routes, which can match them, must too.
   const path = (req as unknown as { path?: string }).path || '/'
   if (path.startsWith('/api/') || /\.(?!html?$)[a-z0-9]+$/i.test(path)) return res.json({ error: 'Not Found' }, 404)
 
-  const dir = process.env.NODE_ENV === 'production' ? 'dist/client' : 'public'
-  const index = join(resolve(process.cwd(), dir), 'index.html')
-  const raw = res as unknown as { statusCode: number; end: (body?: string) => void }
+  // The same source core's SPA fallback reads (site/app-shell.ts).
+  const shell = await readAppShell()
+  if (shell === null) return res.json({ error: 'Not Found' }, 404)
 
-  try {
-    if (!statSync(index).isFile()) throw new Error('no shell')
-    raw.statusCode = 200
-    res.setHeader('Content-Type', 'text/html; charset=utf-8')
-    // The admin and the sign-in screens are for people, not search results.
-    // `/docs` and `/feed` are the SPA's public pages and stay indexable.
-    res.setHeader('X-Robots-Tag', 'noindex')
-    // Same rule as the framework: the shell names hashed assets, so it must
-    // never be served stale.
-    res.setHeader('Cache-Control', 'no-cache')
-    raw.end((req as unknown as { method?: string }).method === 'HEAD' ? undefined : readFileSync(index, 'utf-8'))
-  } catch {
-    res.json({ error: 'Not Found' }, 404)
-  }
+  const raw = res as unknown as { statusCode: number; end: (body?: string) => void }
+  raw.statusCode = 200
+  res.setHeader('Content-Type', 'text/html; charset=utf-8')
+  // The admin and the sign-in screens are for people, not search results.
+  res.setHeader('X-Robots-Tag', 'noindex')
+  // Same rule as the framework: the shell names hashed assets, so it must
+  // never be served stale.
+  res.setHeader('Cache-Control', 'no-cache')
+  raw.end((req as unknown as { method?: string }).method === 'HEAD' ? undefined : shell)
 }
 
 /** Send a rendered page with an ETag, as `cacheable` does for JSON. */

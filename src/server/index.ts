@@ -16,6 +16,8 @@ import '../host/core-tasks.ts'
 import { registerFeatures, mountFeatureRoutes } from '../host/index.ts'
 import features from '../features.ts'
 import { enabledFeatureNames } from '../host/enabled.ts'
+import { isServerlessProcess } from './platform.ts'
+import { staticDir, appShellSource } from '../site/app-shell.ts'
 // Not needed to run: the site's basicben.config.js imports it. On Vercel that
 // file is copied into the function by includeFiles, which does not follow its
 // imports, so the import here is what puts config.js (and the manifests and
@@ -49,17 +51,15 @@ import exportRoutes from '../routes/api/export.ts'
 import opsRoutes from '../routes/api/ops.ts'
 import contentModelRoutes from '../routes/api/content-model.ts'
 
-// Determine static directory based on environment
-// In production, static files are in dist/client (relative to app root/cwd)
-const staticDir = process.env.NODE_ENV === 'production' ? 'dist/client' : 'public'
-
 const app = await createServer({
   // Disable auto-loading since we're importing routes explicitly
   autoloadRoutes: false,
   // Serve static files from appropriate directory.
   // spa serves index.html for unmatched client routes, so deep links and
   // refreshes work in production instead of returning a JSON 404
-  static: { dir: staticDir, spa: true }
+  // The shell, 404 and prerendered pages come through one source, which the
+  // theme reads too (site/app-shell.ts).
+  static: { dir: staticDir(), spa: true, spaSource: appShellSource() }
 })
 
 // The features the site lists in basicben.config.js register their settings,
@@ -104,12 +104,13 @@ mountFeatureRoutes(router)
 router.applyTo(app)
 
 // Serverless platforms invoke a handler per request and give you no port to
-// bind, so the listener has to be conditional. `api/index.ts` imports this
-// module for its configured app and drives it directly; see that file for how.
+// bind. Their entry file says so before importing this module
+// (declareServerless in ./platform.ts) and calls `app.handle(req, res)` per
+// request; see site/api/index.js.
 //
 // Everywhere else — local development, any persistent host — this is the entry
 // point and listening is exactly right.
-if (!process.env.VERCEL) {
+if (!isServerlessProcess()) {
   const port = process.env.PORT || 3001
 
   app.listen(port, () => {

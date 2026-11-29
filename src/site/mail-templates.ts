@@ -4,25 +4,27 @@
  * A site overrides one template by putting a file of the same name in its
  * mail/ directory. The lookup is per file, so it can replace the HTML part
  * alone and keep the CMS's text part. Everything it does not override comes
- * from the CMS's mail/, found beside src/ in the repository and beside lib/
- * in the package.
+ * from the CMS's own templates.
  *
- * Core's renderMail takes the list and picks each part from the first directory
+ * The CMS's are bundled into a module (cms-mail.ts, generated from mail/ by
+ * scripts/generate-mail.js), so they need no disk beside the package: not on
+ * Vercel, where they used to need an `includeFiles` entry, and not on a host
+ * with no filesystem at all. Only the site's overrides are read from disk,
+ * and a site without a mail/ directory simply has none.
+ *
+ * Core's renderMail takes the list and picks each part from the first source
  * that has it.
  */
-import { resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { renderMail as renderFrom } from '@basicbenframework/core/mail'
+import { renderMail as renderFrom, mailTemplates } from '@basicbenframework/core/mail'
+import { CMS_MAIL_FILES } from './cms-mail.ts'
 
-/** The CMS's templates. A URL Vercel's tracer follows into the function. */
-export const CMS_MAIL = fileURLToPath(new URL('../../mail/', import.meta.url))
+/** The CMS's templates, from the bundled module. */
+export const CMS_MAIL: ReturnType<typeof mailTemplates> = mailTemplates(CMS_MAIL_FILES)
 
 /** The site's overrides, relative to where the site runs. */
 export const SITE_MAIL = 'mail'
 
-/** Render a template's text and HTML parts. Throws when neither directory has it. */
+/** Render a template's text and HTML parts. Throws when no source has it. */
 export function renderMail(name: string, data: Record<string, unknown> = {}): { text?: string; html?: string } {
-  // Running from the repository itself, the site's mail/ is the CMS's.
-  const dirs = resolve(process.cwd(), SITE_MAIL) === resolve(CMS_MAIL) ? [CMS_MAIL] : [SITE_MAIL, CMS_MAIL]
-  return renderFrom(name, data, dirs)
+  return renderFrom(name, data, [SITE_MAIL, CMS_MAIL])
 }

@@ -4,11 +4,11 @@
  * Vercel ships a function with only the files its tracer can reach from
  * `api/index.js` by following imports. Files read at runtime are not reached:
  *
- * - The package's `db/migrations/` and `mail/`: config.ts and the mail helper
- *   name the directories with `new URL(…, import.meta.url)` and read them with
- *   readdir and readFile. Named explicitly from node_modules rather than
- *   trusting the tracer with a directory. Without them Site health has no
- *   migration files to compare, and every mail fails to render.
+ * - The package's `db/migrations/`: config.ts names the directory with
+ *   `new URL(…, import.meta.url)` and reads it with readdir. Named explicitly
+ *   from node_modules rather than trusting the tracer with a directory.
+ *   Without it Site health has no migration files to compare. (The CMS's own
+ *   mail templates are bundled into a module, so they need no entry.)
  * - `basicben.config.js`: core's loadConfig finds it with existsSync and
  *   imports a computed URL. Left out, the app runs on defaults: no features,
  *   no CORS allowlist, console mail. Nothing errors.
@@ -61,7 +61,6 @@ for (const [name, vercel] of variants) {
       'basicben.config.js',
       'mail/**',
       'db/migrations/**',
-      'node_modules/@basicbenframework/cms/mail/**',
       'node_modules/@basicbenframework/cms/db/migrations/**'
     ]) {
       assert.ok(include.includes(entry), `includeFiles must name ${entry}`)
@@ -105,7 +104,10 @@ test('there is one Vercel file: headless is a setting, not a deploy variant', ()
 test("the server's imports lead the tracer to the CMS's migrations and mail", () => {
   assert.match(read('src/server/index.ts'), /^import '\.\.\/config\.ts'$/m)
   assert.match(read('src/config.ts'), /new URL\('\.\.\/db\/migrations\/', import\.meta\.url\)/)
-  assert.match(read('src/site/mail-templates.ts'), /new URL\('\.\.\/\.\.\/mail\/', import\.meta\.url\)/)
+  // The CMS's mail is a module now (src/site/cms-mail.ts), so it needs no
+  // includeFiles entry; a site's own mail/ still does.
+  assert.match(read('src/site/mail-templates.ts'), /CMS_MAIL_FILES/)
+  assert.doesNotMatch(JSON.parse(read('site/vercel.json')).functions['api/index.js'].includeFiles, /cms\/mail/)
 })
 
 test("the CMS's migrations are JavaScript", async () => {

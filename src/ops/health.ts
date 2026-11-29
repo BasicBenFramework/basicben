@@ -15,6 +15,7 @@
  * directly.
  */
 
+import { declaredPlatform } from '../server/platform.ts'
 import { readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
@@ -54,7 +55,9 @@ export interface HealthFacts {
 
 /** A serverless platform: read-only disk, no long-running process. */
 export function isServerless(env: Record<string, string | undefined>): boolean {
-  return Boolean(env.VERCEL || env.AWS_LAMBDA_FUNCTION_NAME || env.NETLIFY || env.K_SERVICE)
+  // Declared by the entry file (server/platform.ts), or recognised from what
+  // the common hosts set, for a check that describes the host.
+  return Boolean(declaredPlatform() || env.VERCEL || env.AWS_LAMBDA_FUNCTION_NAME || env.NETLIFY || env.K_SERVICE)
 }
 
 const MIN_APP_KEY = 32

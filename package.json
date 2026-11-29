@@ -1,6 +1,6 @@
 {
   "name": "@basicbenframework/cms",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "type": "module",
   "description": "The BasicBen CMS. Posts, pages, media, an admin UI, and a headless content API.",
   "license": "MIT",
@@ -19,6 +19,11 @@
       "types": "./lib/server/index.d.ts",
       "source": "./src/server/index.ts",
       "default": "./lib/server/index.js"
+    },
+    "./platform": {
+      "types": "./lib/server/platform.d.ts",
+      "source": "./src/server/platform.ts",
+      "default": "./lib/server/platform.js"
     },
     "./admin": {
       "types": "./lib/main.d.ts",
@@ -56,15 +61,16 @@
     "import:wordpress": "npm run import:wordpress --workspace site --",
     "backup": "npm run backup --workspace site --",
     "restore": "npm run restore --workspace site --",
-    "generate:features": "node scripts/generate-features.js"
+    "generate:features": "node scripts/generate-features.js",
+    "generate:mail": "node scripts/generate-mail.js"
   },
   "peerDependencies": {
-    "@basicbenframework/core": "^0.11.0",
+    "@basicbenframework/core": "^0.12.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
-    "@basicbenframework/core": "^0.11.0",
+    "@basicbenframework/core": "^0.12.0",
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
