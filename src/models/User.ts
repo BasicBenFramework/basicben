@@ -1,5 +1,6 @@
 import { getDb, query } from '@basicbenframework/core/db'
-import { DEFAULT_ROLE, capabilitiesFor } from '@basicbenframework/core/auth/permissions'
+import { capabilitiesFor } from '@basicbenframework/core/auth/permissions'
+import { DEFAULT_ROLE } from '../auth/permissions.ts'
 import { getStorage } from '../site/storage.ts'
 import { uniqueSlug } from './derive.ts'
 import type { AuthorProfile, User as UserType } from '../types/index.ts'

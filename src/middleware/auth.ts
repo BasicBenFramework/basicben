@@ -1,5 +1,5 @@
 import { verifyJwt } from '@basicbenframework/core/auth'
-import { DEFAULT_ROLE } from '@basicbenframework/core/auth/permissions'
+import { DEFAULT_ROLE } from '../auth/permissions.ts'
 import { isApiToken } from '@basicbenframework/core/auth/api-tokens'
 import { getDb } from '@basicbenframework/core/db'
 import type { SessionClaims } from '../auth/session.ts'

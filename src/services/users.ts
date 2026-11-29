@@ -17,7 +17,8 @@
  */
 
 import { getDb } from '@basicbenframework/core/db'
-import { ROLES, isValidRole } from '@basicbenframework/core/auth/permissions'
+import { isValidRole } from '@basicbenframework/core/auth/permissions'
+import { ROLES } from '../auth/permissions.ts'
 import { revokeSessions } from '../auth/session.ts'
 
 /**

@@ -1,13 +1,11 @@
 import {
   createApiToken,
   listApiTokens,
-  revokeApiToken,
-  SCOPES
+  revokeApiToken
 } from '@basicbenframework/core/auth/api-tokens'
+import { ALL_SCOPES } from '../auth/permissions.ts'
 import { validate, rules } from '@basicbenframework/core/validation'
 import type { Request, Response } from '../types/index.ts'
-
-const ALL_SCOPES = Object.values(SCOPES)
 
 /** Days, converted to the ttl the token store wants. */
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -33,14 +31,16 @@ export const TokenController = {
    */
   async store(req: Request, res: Response) {
     const result = await validate(req.body, {
-      name: [rules.required, rules.string, rules.min(1)]
+      name: [rules.required, rules.string, rules.min(1)],
+      scopes: [rules.optional, rules.array],
+      expiresInDays: [rules.optional]
     })
 
     if (result.fails()) {
       return res.json({ errors: result.errors }, 422)
     }
 
-    const { name, scopes, expiresInDays } = req.body as {
+    const { name, scopes, expiresInDays } = result.values as {
       name: string
       scopes?: string[]
       expiresInDays?: number

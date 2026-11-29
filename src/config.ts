@@ -9,10 +9,13 @@
  * stops all of them instead of quietly leaving a feature off.
  *
  * Synchronous, and it must stay so: core's loadConfig takes the default
- * export as it finds it. It imports only the manifests, which are data.
+ * export as it finds it. It imports only the manifests, which are data, and
+ * the CMS's permissions, which it installs into core so that every process
+ * checks roles and scopes against the CMS's vocabulary.
  */
 import { fileURLToPath } from 'node:url'
 import { enabledFeatureNames } from './host/enabled.ts'
+import './auth/permissions.ts'
 
 /**
  * The CMS's own migrations, all of them, for every site: a feature list

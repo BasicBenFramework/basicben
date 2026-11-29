@@ -16,7 +16,7 @@
  *   subscribes to everything (`*`) does no harm.
  */
 
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { verifyTimestamped } from '@basicbenframework/core/webhooks'
 import { webhookSecret, setting } from './config.ts'
 import { applyRemoteStatus } from './contacts.ts'
 import type { Request, Response } from '../../host/sdk.ts'
@@ -58,13 +58,13 @@ export function verifySignature(secret: string, body: string, header: unknown, n
       return [part.slice(0, at).trim(), part.slice(at + 1).trim()]
     })
   )
-  const t = Number(parts.t)
-  const given = String(parts.v1 ?? '')
-  if (!Number.isFinite(t) || Math.abs(nowMs / 1000 - t) > TOLERANCE_SECONDS) return false
-  if (!/^[0-9a-f]{64}$/i.test(given)) return false
-
-  const expected = createHmac('sha256', secret).update(`${parts.t}.${body}`).digest('hex')
-  return timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(given, 'hex'))
+  // Core checks the time (whole unix seconds, within the tolerance) and
+  // compares the HMAC of "<t>.<body>" in constant time.
+  return verifyTimestamped(body, String(parts.v1 ?? ''), secret, {
+    timestamp: parts.t,
+    tolerance: TOLERANCE_SECONDS,
+    now: nowMs / 1000
+  })
 }
 
 export async function mysendboxWebhook(req: Request, res: Response) {

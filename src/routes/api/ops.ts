@@ -2,7 +2,8 @@ import { HealthController } from '../../controllers/HealthController.ts'
 import { auth } from '../../middleware/auth.ts'
 import { requireSession } from '../../middleware/api-auth.ts'
 import { healthActionLimit } from '../../middleware/rate-limits.ts'
-import { requireRole, ROLES } from '@basicbenframework/core/auth/permissions'
+import { requireRole } from '@basicbenframework/core/auth/permissions'
+import { ROLES } from '../../auth/permissions.ts'
 import type { Router } from '../../host/index.ts'
 
 /**

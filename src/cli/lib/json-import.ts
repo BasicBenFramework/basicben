@@ -37,6 +37,7 @@
  * no way to tell a duplicate from a new row.
  */
 
+import { isRole, DEFAULT_ROLE } from '../../auth/permissions.ts'
 import { EXPORT_FORMAT, EXPORT_VERSION, isSecretSetting } from '../../ops/export-data.ts'
 import { insertRow, updateRow, tableColumns, unusablePassword, uniqueSlug, Report, type CliDb, type DbRow } from './import-common.ts'
 
@@ -65,8 +66,6 @@ const KNOWN = [
   'users', 'media', 'categories', 'tags', 'posts', 'post_categories', 'post_tags',
   'post_revisions', 'pages', 'comments', 'settings'
 ]
-
-const ROLES = new Set(['admin', 'editor', 'author', 'contributor', 'subscriber'])
 
 /**
  * Parse and check an export document.
@@ -136,7 +135,7 @@ export async function importExport(db: CliDb, doc: ExportDoc, options: ImportExp
       ...rest,
       email,
       slug,
-      role: ROLES.has(row.role as string) ? row.role : 'subscriber',
+      role: isRole(row.role) ? row.role : DEFAULT_ROLE,
       password: unusablePassword()
     })
 

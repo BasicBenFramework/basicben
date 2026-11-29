@@ -1,5 +1,5 @@
 import { signJwt } from '@basicbenframework/core/auth'
-import { DEFAULT_ROLE } from '@basicbenframework/core/auth/permissions'
+import { DEFAULT_ROLE } from './permissions.ts'
 import { getDb } from '@basicbenframework/core/db'
 
 /** What a session token carries. */

@@ -26,14 +26,15 @@ export const TagController = {
 
   async store(req: Request, res: Response) {
     const result = await validate(req.body, {
-      name: [rules.required, rules.string, rules.min(2), rules.max(50)]
+      name: [rules.required, rules.string, rules.min(2), rules.max(50)],
+      slug: [rules.optional, rules.string]
     })
 
     if (result.fails()) {
       return res.json({ errors: result.errors }, 422)
     }
 
-    const { name, slug } = req.body as { name: string; slug?: string }
+    const { name, slug } = result.values as { name: string; slug?: string }
 
     // Check for slug uniqueness if provided
     if (slug) {
@@ -54,14 +55,15 @@ export const TagController = {
     }
 
     const result = await validate(req.body, {
-      name: [rules.required, rules.string, rules.min(2), rules.max(50)]
+      name: [rules.required, rules.string, rules.min(2), rules.max(50)],
+      slug: [rules.optional, rules.string]
     })
 
     if (result.fails()) {
       return res.json({ errors: result.errors }, 422)
     }
 
-    const { name, slug } = req.body as { name: string; slug?: string }
+    const { name, slug } = result.values as { name: string; slug?: string }
 
     // Check for slug uniqueness if changed
     if (slug && slug !== tag.slug) {

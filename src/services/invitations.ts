@@ -9,12 +9,13 @@
  * knowing: deleting the sender cascades their pending invitations away, which
  * is the behaviour you would want anyway.
  *
- * The direct `auth_tokens` queries here (list, peek, revoke, release) are what
- * core's token module does not offer yet.
+ * Listing, peeking and revoking go through core's token module. The one raw
+ * query left is `releaseInvitation`, which hands a spent token back: core has
+ * no un-redeem, and nothing else should want one.
  */
 
 import { getDb } from '@basicbenframework/core/db'
-import { issueToken, redeemToken, hashToken } from '@basicbenframework/core/auth/tokens'
+import { issueToken, redeemToken, hashToken, listTokens, peekToken, revokeToken } from '@basicbenframework/core/auth/tokens'
 import { sendMail } from '@basicbenframework/core/mail'
 // The site's mail/ first, then the CMS's.
 import { renderMail } from '../site/mail-templates.ts'
@@ -32,64 +33,55 @@ export interface InvitationMetadata {
   name?: string | null
 }
 
-/** A pending invitation row as the admin sees it. */
+/** A pending invitation as the admin sees it. */
 interface InvitationRow {
   id: number
-  metadata: string | null
   expires_at: string
   created_at: string
   invited_by: string | null
 }
 
-function parseMetadata(raw: string | null): InvitationMetadata | null {
-  if (!raw) return null
-  try {
-    const parsed = JSON.parse(raw)
-    return parsed && typeof parsed.email === 'string' ? parsed : null
-  } catch {
-    return null
-  }
+function asMetadata(value: unknown): InvitationMetadata | null {
+  const meta = value as InvitationMetadata | null
+  return meta && typeof meta === 'object' && typeof meta.email === 'string' ? meta : null
 }
 
 /** Invitations nobody has accepted yet, and which have not expired. Newest first. */
 export async function pendingInvitations(): Promise<Array<InvitationRow & { meta: InvitationMetadata }>> {
-  const db = await getDb()
-  const rows = (await db.all(
-    `SELECT auth_tokens.id, auth_tokens.metadata, auth_tokens.expires_at, auth_tokens.created_at,
-            users.name AS invited_by
-     FROM auth_tokens
-     LEFT JOIN users ON users.id = auth_tokens.user_id
-     WHERE auth_tokens.kind = ? AND auth_tokens.used_at IS NULL AND auth_tokens.expires_at > ?
-     ORDER BY auth_tokens.created_at DESC, auth_tokens.id DESC`,
-    [INVITATION_KIND, new Date().toISOString()]
-  )) as InvitationRow[]
+  const tokens = await listTokens(INVITATION_KIND)
+  if (tokens.length === 0) return []
 
-  return rows.flatMap((row) => {
-    const parsed = parseMetadata(row.metadata)
-    return parsed ? [{ ...row, meta: parsed }] : []
+  // Who sent each one: the token's user_id is the inviter.
+  const senders = [...new Set(tokens.map((token) => token.userId))]
+  const db = await getDb()
+  const names = new Map(
+    ((await db.all(
+      `SELECT id, name FROM users WHERE id IN (${senders.map(() => '?').join(', ')})`,
+      senders
+    )) as Array<{ id: number; name: string | null }>).map((user) => [user.id, user.name])
+  )
+
+  return tokens.flatMap((token) => {
+    const meta = asMetadata(token.metadata)
+    return meta
+      ? [{ id: token.id, expires_at: token.expiresAt, created_at: token.createdAt, invited_by: names.get(token.userId) ?? null, meta }]
+      : []
   })
 }
 
 /**
  * Look a live invitation up without spending it.
  *
- * The framework's redeemToken consumes on read, which is right for the accept
- * but wrong for the page that has to show who the invitation is for before
- * anyone has typed a password.
+ * redeemToken consumes on read, which is right for the accept but wrong for
+ * the page that has to show who the invitation is for before anyone has typed
+ * a password.
  */
 export async function peekInvitation(token: unknown): Promise<{ hash: string; meta: InvitationMetadata } | null> {
   if (!token || typeof token !== 'string') return null
 
-  const db = await getDb()
-  const hash = hashToken(token)
-  const row = await db.get(
-    `SELECT metadata FROM auth_tokens
-     WHERE token_hash = ? AND kind = ? AND used_at IS NULL AND expires_at > ?`,
-    [hash, INVITATION_KIND, new Date().toISOString()]
-  )
-
-  const parsed = row ? parseMetadata(row.metadata) : null
-  return parsed ? { hash, meta: parsed } : null
+  const record = await peekToken(token, INVITATION_KIND)
+  const meta = record ? asMetadata(record.metadata) : null
+  return meta ? { hash: hashToken(token), meta } : null
 }
 
 /**
@@ -104,11 +96,9 @@ export async function invite(
   inviter: { id: number; name?: string | null },
   meta: InvitationMetadata
 ): Promise<{ expiresAt: Date; sent: boolean }> {
-  const db = await getDb()
-  const now = new Date().toISOString()
   for (const pending of await pendingInvitations()) {
     if (pending.meta.email.toLowerCase() === meta.email.toLowerCase()) {
-      await db.run('UPDATE auth_tokens SET used_at = ? WHERE id = ?', [now, pending.id])
+      await revokeToken(pending.id, { kind: INVITATION_KIND })
     }
   }
 
@@ -140,12 +130,7 @@ export async function invite(
 
 /** Withdraw an invitation, so its link stops working. False when there is no live one. */
 export async function revokeInvitation(id: number): Promise<boolean> {
-  const db = await getDb()
-  const revoked = await db.run(
-    'UPDATE auth_tokens SET used_at = ? WHERE id = ? AND kind = ? AND used_at IS NULL',
-    [new Date().toISOString(), id, INVITATION_KIND]
-  )
-  return (revoked.changes ?? 0) === 1
+  return revokeToken(id, { kind: INVITATION_KIND })
 }
 
 /**

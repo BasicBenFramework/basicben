@@ -1,6 +1,6 @@
 import { validate, rules } from '@basicbenframework/core/validation'
 import { hashPassword, verifyPassword } from '@basicbenframework/core/auth'
-import { ROLES, DEFAULT_ROLE } from '@basicbenframework/core/auth/permissions'
+import { ROLES, DEFAULT_ROLE } from '../auth/permissions.ts'
 import { User } from '../models/User.ts'
 import { hooks } from '@basicbenframework/core/hooks'
 import { CMS_HOOKS } from '../host/hooks.ts'
@@ -42,7 +42,7 @@ export const AuthController = {
       return res.json({ errors: result.errors }, 422)
     }
 
-    const { name, email, password } = req.body as { name: string; email: string; password: string }
+    const { name, email, password } = result.values as { name: string; email: string; password: string }
 
     // The first account to register is the operator setting the site up, so it
     // becomes the admin. Everyone after gets the least privileged role.

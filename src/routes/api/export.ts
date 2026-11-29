@@ -1,7 +1,8 @@
 import { ExportController } from '../../controllers/ExportController.ts'
 import { auth } from '../../middleware/auth.ts'
 import { requireSession } from '../../middleware/api-auth.ts'
-import { requireRole, ROLES } from '@basicbenframework/core/auth/permissions'
+import { requireRole } from '@basicbenframework/core/auth/permissions'
+import { ROLES } from '../../auth/permissions.ts'
 import type { Router } from '../../host/index.ts'
 
 export default (router: Router) => {

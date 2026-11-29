@@ -24,12 +24,13 @@ export const InvitationController = {
   async store(req: Request, res: Response) {
     const result = await validate(req.body, {
       email: [rules.required, rules.email],
-      role: [rules.required, rules.string]
+      role: [rules.required, rules.string],
+      name: [rules.optional, rules.string]
     })
 
     if (result.fails()) return res.json({ errors: result.errors }, 422)
 
-    const body = req.body as { email: string; name?: unknown; role: string }
+    const body = result.values as { email: string; name?: string | null; role: string }
     const email = body.email.trim()
     const role = body.role
     const name = typeof body.name === 'string' && body.name.trim() ? body.name.trim() : null
@@ -118,7 +119,7 @@ export const InvitationController = {
 
     if (result.fails()) return res.json({ errors: result.errors }, 422)
 
-    const { name, password } = req.body as { name: string; password: string }
+    const { name, password } = result.values as { name: string; password: string }
     const token = req.params.token
 
     const invitation = await peekInvitation(token)

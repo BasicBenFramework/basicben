@@ -2,6 +2,8 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import './client/admin.css'
 import './client/styles.css'
+// The CMS's roles and capabilities, for the checks the admin makes in the browser.
+import './auth/permissions.ts'
 import { registerAdminFeatures } from './client/host/index.ts'
 import adminFeatures from './client/features.ts'
 import manifests from './features.manifest.ts'

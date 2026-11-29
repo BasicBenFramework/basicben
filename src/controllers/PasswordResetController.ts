@@ -18,7 +18,7 @@
 
 import { validate, rules } from '@basicbenframework/core/validation'
 import { hashPassword } from '@basicbenframework/core/auth'
-import { DEFAULT_ROLE } from '@basicbenframework/core/auth/permissions'
+import { DEFAULT_ROLE } from '../auth/permissions.ts'
 import { issueToken, redeemToken, revokeTokens, TOKEN_KINDS } from '@basicbenframework/core/auth/tokens'
 import { sendMail } from '@basicbenframework/core/mail'
 // The site's mail/ first, then the CMS's.
@@ -91,7 +91,7 @@ export const PasswordResetController = {
     // whether any account exists, so it does not need the uniform answer.
     if (result.fails()) return res.json({ errors: result.errors }, 422)
 
-    const email = String((req.body as { email: string }).email).trim()
+    const email = String(result.values.email).trim()
 
     // Consumed whether or not the account exists, so the limit itself cannot
     // be used to tell the two apart.
@@ -128,7 +128,7 @@ export const PasswordResetController = {
 
     if (result.fails()) return res.json({ errors: result.errors }, 422)
 
-    const { token, password } = req.body as { token: string; password: string }
+    const { token, password } = result.values as { token: string; password: string }
 
     // Hashed before the token is spent, so a slow scrypt cannot leave a
     // consumed link and an unchanged password if the request dies midway.

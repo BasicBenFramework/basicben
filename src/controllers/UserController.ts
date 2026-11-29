@@ -11,7 +11,8 @@
  */
 
 import { validate, rules } from '@basicbenframework/core/validation'
-import { ROLES, isValidRole } from '@basicbenframework/core/auth/permissions'
+import { isValidRole } from '@basicbenframework/core/auth/permissions'
+import { ROLES } from '../auth/permissions.ts'
 import { User } from '../models/User.ts'
 import { paginationFrom, meta } from '../models/pagination.ts'
 import {

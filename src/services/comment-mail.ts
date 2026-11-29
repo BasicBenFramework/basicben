@@ -23,7 +23,8 @@
 import { sendMail } from '@basicbenframework/core/mail'
 // The site's mail/ first, then the CMS's.
 import { renderMail } from '../site/mail-templates.ts'
-import { capabilitiesFor, ROLES } from '@basicbenframework/core/auth/permissions'
+import { capabilitiesFor } from '@basicbenframework/core/auth/permissions'
+import { ROLES } from '../auth/permissions.ts'
 import { getDb } from '@basicbenframework/core/db'
 import { Comment } from '../models/Comment.ts'
 import { livePost } from '../models/visibility.ts'

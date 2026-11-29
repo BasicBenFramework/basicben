@@ -32,14 +32,17 @@ export const CategoryController = {
 
   async store(req: Request, res: Response) {
     const result = await validate(req.body, {
-      name: [rules.required, rules.string, rules.min(2), rules.max(100)]
+      name: [rules.required, rules.string, rules.min(2), rules.max(100)],
+      slug: [rules.optional, rules.string],
+      description: [rules.optional, rules.string],
+      parent_id: [rules.optional]
     })
 
     if (result.fails()) {
       return res.json({ errors: result.errors }, 422)
     }
 
-    const { name, slug, description, parent_id } = req.body as {
+    const { name, slug, description, parent_id } = result.values as {
       name: string
       slug?: string
       description?: string
@@ -71,14 +74,17 @@ export const CategoryController = {
     }
 
     const result = await validate(req.body, {
-      name: [rules.required, rules.string, rules.min(2), rules.max(100)]
+      name: [rules.required, rules.string, rules.min(2), rules.max(100)],
+      slug: [rules.optional, rules.string],
+      description: [rules.optional, rules.string],
+      parent_id: [rules.optional]
     })
 
     if (result.fails()) {
       return res.json({ errors: result.errors }, 422)
     }
 
-    const { name, slug, description, parent_id } = req.body as {
+    const { name, slug, description, parent_id } = result.values as {
       name: string
       slug?: string
       description?: string
